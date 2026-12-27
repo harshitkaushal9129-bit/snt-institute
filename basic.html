@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+<script src="firebase-config.js"></script>
     <meta charset="UTF-8">
     <title>SNT Certificate</title>
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
@@ -153,12 +154,7 @@
     </div>
 
     <script>
-        const firebaseConfig = { 
-            apiKey: "AIzaSyAOQtM_XYLqPgxMK1XBdfl0m7KoAseZRCA", 
-            authDomain: "snt-computer-institute.firebaseapp.com", 
-            databaseURL: "https://snt-computer-institute-default-rtdb.firebaseio.com/", 
-            projectId: "snt-computer-institute" 
-        };
+        // config: firebase-config.js
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
