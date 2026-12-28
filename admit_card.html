@@ -63,6 +63,16 @@
         .no-print { text-align: center; margin-bottom: 20px; }
         .btn { padding: 12px 20px; cursor: pointer; background: var(--snt-blue); color: white; border: none; border-radius: 5px; font-weight: bold; font-size: 14px; }
 
+        @media screen and (max-width: 840px) {
+            body { padding: 10px; }
+            .admit-card { width: auto; padding: 12px; }
+            .header-text h1 { font-size: 18px; }
+            .logo-img { width: 55px; height: 55px; }
+            .details-container { flex-direction: column-reverse; align-items: center; }
+            .details-table { width: 100%; }
+            .exam-table th, .exam-table td { padding: 4px; font-size: 11px; }
+        }
+
         @media print { 
             .no-print, .search-container { display: none !important; } 
             body { padding: 0; background: white; } 
@@ -157,6 +167,7 @@
             if(!searchId) return alert("Please enter Student ID");
 
             document.getElementById("qrcode").innerHTML = "";
+            showCard(false);
 
             db.ref('students').orderByChild('studentId').equalTo(searchId).once('value', (snap) => {
                 const data = snap.val();
@@ -204,16 +215,27 @@
 
         function fetchSchedule(studentId) {
             db.ref('theoryRegistrations').orderByChild('studentId').equalTo(studentId).once('value', (snap) => {
-                const data = snap.val();
-                if (data) {
-                    const latest = Object.values(data)[0];
-                    document.getElementById('admit-date').innerText = latest.examDate || "TBA";
-                    document.getElementById('admit-report').innerText = latest.reportingTime || "--:--";
-                    document.getElementById('admit-start').innerText = latest.examTiming ? latest.examTiming.split('-')[0] : "--:--";
-                    document.getElementById('d-module').innerText = latest.module || "TBA";
+                const list = Object.values(snap.val() || {});
+                // purane records (bina payStatus) bhi valid
+                const latest = list.filter(r => !r.payStatus || r.payStatus === "Approved").pop();
+                if (!latest) {
+                    const last = list[list.length - 1];
+                    alert(!last ? "Exam registration नहीं मिला।" : last.payStatus === "Rejected" ? "Payment reject हुआ है, institute से संपर्क करें।" : "Payment अभी admin से verify होना बाकी है।");
+                    return;
                 }
+                document.getElementById('admit-date').innerText = latest.examDate || "TBA";
+                document.getElementById('admit-report').innerText = latest.reportingTime || "--:--";
+                document.getElementById('admit-start').innerText = latest.examTiming ? latest.examTiming.split('-')[0] : "--:--";
+                document.getElementById('d-module').innerText = latest.module || "TBA";
+                showCard(true);
             });
         }
+
+        function showCard(on) {
+            document.getElementById('printableAdmitCard').style.display = on ? '' : 'none';
+            document.querySelector('.no-print').style.display = on ? '' : 'none';
+        }
+        showCard(false);
     </script>
 </body>
 </html>

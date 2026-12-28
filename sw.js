@@ -1,12 +1,12 @@
 // SNT Service Worker: file badalne par VERSION badhayein (v3 -> v4)
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `snt-${VERSION}`;
 const CDN_CACHE = 'snt-cdn-v1';
 const HOME = 'Index.html';
 const TIMEOUT = 4000; // slow net par 4 sec baad saved page dikhao
 
 const FILES = [
-  HOME, 'admin.html', 'admin_timer.html', 'admit_card.html', 'admit_verify.html',
+  HOME, 'admin.html', 'admin_timer.html', 'admin_verify.html', 'admit_card.html', 'admit_verify.html',
   'attendence.html', 'basic.html', 'calendar.html', 'display.html', 'examination.html',
   'id-card.html', 'id-verify.html', 'quiz.html', 'receipt.html', 'result-history.html',
   'v-receipt.html', 'verify.html', 'firebase-config.js', 'questions.json', 'manifest.json',

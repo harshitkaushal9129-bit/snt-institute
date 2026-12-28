@@ -172,8 +172,12 @@
         function fetchExam(studentId) {
             db.ref('theoryRegistrations').orderByChild('studentId').equalTo(studentId).once('value', (snap) => {
                 const data = snap.val();
-                if (data) {
-                    const latest = Object.values(data)[0];
+                const latest = Object.values(data || {}).filter(r => !r.payStatus || r.payStatus === "Approved").pop();
+                if (!latest) {
+                    document.getElementById('loader').innerHTML = "<h3 style='color:red;'>Admit card verified नहीं है (payment approve नहीं हुआ)</h3>";
+                    return;
+                }
+                {
                     document.getElementById('v-date').innerText = latest.examDate || "TBA";
                     document.getElementById('v-time').innerText = latest.examTiming || "--:--";
                     document.getElementById('v-module').innerText = latest.module || "TBA";

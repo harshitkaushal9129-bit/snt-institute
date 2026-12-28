@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNT Admin | Fee Verify</title>
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+<style>
+body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;max-width:600px;margin:auto;padding:12px}
+h2{color:#1e3a8a}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;white-space:pre-line}
+button,select{padding:10px 14px;border-radius:6px;border:1px solid #ccc;margin:8px 8px 0 0}
+.ok{background:#2e7d32;color:#fff;border:0}.no{background:#c62828;color:#fff;border:0}
+</style>
+</head>
+<body>
+<h2>Exam fee verification</h2>
+<select id="filter" onchange="draw()"><option>Pending</option><option>Approved</option><option>Rejected</option></select>
+<p>Approve करने से पहले UTR और रकम अपने bank / UPI statement से मिलाएँ।</p>
+<div id="list">Loading...</div>
+<script>
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let rows = {};
+db.ref('theoryRegistrations').on('value', s => { rows = s.val() || {}; draw(); });
+
+function draw() {
+    const want = document.getElementById('filter').value, list = document.getElementById('list');
+    list.textContent = '';
+    for (const [key, r] of Object.entries(rows).reverse()) {
+        if (r.payStatus !== want) continue;
+        const d = document.createElement('div');
+        d.className = 'card';
+        d.textContent = `${r.name} (${r.studentId})\n${r.module}\n₹${r.amount}  UTR: ${r.utr}\n${r.timestamp}\n`;
+        if (want === 'Pending') for (const [label, status, cls] of [['Approve','Approved','ok'], ['Reject','Rejected','no']]) {
+            const b = document.createElement('button');
+            b.textContent = label; b.className = cls;
+            b.onclick = () => decide(key, status);
+            d.append(b);
+        }
+        list.append(d);
+    }
+    if (!list.children.length) list.textContent = 'कोई record नहीं।';
+}
+
+async function decide(key, status) {
+    if (!confirm(status + ' करें?')) return;
+    const res = await db.ref('theoryRegistrations/' + key).transaction(r => {
+        if (r === null) return r;
+        if (r.payStatus !== 'Pending') return;
+        r.payStatus = status;
+        return r;
+    });
+    const r = res.snapshot.val();
+    if (!res.committed || !r || status !== 'Approved') return;
+    // approve hone par hi receipt history mein jodein
+    const q = await db.ref('students').orderByChild('studentId').equalTo(r.studentId).once('value');
+    const id = Object.keys(q.val() || {})[0];
+    if (id) await db.ref('students/' + id + '/extraHistory').transaction(h =>
+        (h || []).concat({ reason: 'Exam Fee: ' + r.module, amount: r.amount, date: new Date().toLocaleDateString('en-GB') }));
+}
+</script>
+</body>
+</html>

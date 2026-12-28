@@ -39,7 +39,8 @@
     <div class="form-content">
         <div class="section" style="border-top: 4px solid var(--primary);">
             <div class="section-title">Step 1: Verify Student</div>
-            <input type="text" id="search-box" placeholder="Student ID या मोबाइल नंबर लिखें..." oninput="findStudent()">
+            <input type="text" id="search-box" placeholder="Student ID या मोबाइल नंबर लिखें..." onkeydown="if(event.key==='Enter')findStudent()">
+            <button onclick="findStudent()" style="width:100%;padding:12px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-weight:bold">Search</button>
             <p id="search-status" style="margin: 5px 0; font-size: 13px; font-weight: bold;"></p>
         </div>
 
@@ -88,7 +89,8 @@
         <div id="qrcode" style="margin:20px auto; display:flex; justify-content:center;"></div>
         <div id="amount-text" style="font-size:28px; font-weight:bold; color:var(--success)"></div>
         <p style="font-size:12px; color:#666;">TXN ID: <span id="txn-id"></span></p>
-        <button onclick="completeRegistration()" style="background:var(--success); color:white; border:none; padding:15px; width:100%; border-radius:10px; font-weight:bold; cursor:pointer">✅ Confirm Payment</button>
+        <input id="utr" inputmode="numeric" maxlength="12" placeholder="12 अंकों का UTR नंबर">
+        <button id="confirm-btn" onclick="completeRegistration()" style="background:var(--success); color:white; border:none; padding:15px; width:100%; border-radius:10px; font-weight:bold; cursor:pointer">Payment जाँच के लिए भेजें</button>
         <button onclick="document.getElementById('overlay').style.display='none'" style="background:none; border:none; color:red; margin-top:15px; cursor:pointer">Cancel</button>
     </div>
 </div>
@@ -106,6 +108,7 @@
         const input = document.getElementById('search-box').value.trim().toUpperCase();
         const status = document.getElementById('search-status');
         
+        document.getElementById('exam-form').style.display = 'none';
         if(input.length < 2) {
             status.innerText = "";
             document.getElementById('exam-form').style.display = 'none';
@@ -184,7 +187,7 @@
             finalFee = 500;
         } else {
             moduleSelect.innerHTML = `<option value="Final Theory">Final Theory Exam</option>`;
-            finalFee = 400;
+            finalFee = 150;
         }
 
         document.getElementById('pay-btn').style.display = 'block';
@@ -198,49 +201,45 @@
         
         const upi = `upi://pay?pa=9580807075@ybl&pn=SNT_COMPUTER_INSTITUTE&am=${finalFee}&cu=INR&tn=Exam_${studentData.studentId}`;
         
+        document.getElementById('utr').value = "";
         document.getElementById('qrcode').innerHTML = "";
         new QRCode(document.getElementById('qrcode'), { text: upi, width: 170, height: 170 });
         document.getElementById('overlay').style.display = 'flex';
     }
 
-    function completeRegistration() {
-        const moduleName = document.getElementById('sel-module').value;
-        const record = {
-            studentId: studentData.studentId,
-            name: studentData.name,
-            loginId: document.getElementById('disp-login').value,
-            course: document.getElementById('course-container').innerText,
-            module: moduleName,
-            center: document.getElementById('sel-center').value,
-            txnId: document.getElementById('txn-id').innerText,
-            amount: finalFee,
-            timestamp: new Date().toLocaleString()
-        };
-
-        // 1. theoryRegistrations में सेव करें (पुराना कोड)
-        db.ref('theoryRegistrations').push(record).then(() => {
-            
-            // 2. student के अंदर extraHistory में भी सेव करें ताकि रसीद पोर्टल पर दिख सके
-            const paymentObj = {
-                reason: "Exam Fee: " + moduleName,
+    async function completeRegistration() {
+        const utr = document.getElementById('utr').value.trim();
+        if(!/^\d{12}$/.test(utr)) return alert("Payment app से 12 अंकों का UTR नंबर भरें।");
+        const btn = document.getElementById('confirm-btn');
+        btn.disabled = true;
+        try {
+            const moduleName = document.getElementById('sel-module').value;
+            const snap = await db.ref('theoryRegistrations').once('value');
+            const all = Object.values(snap.val() || {});
+            if(all.some(r => r.utr === utr && r.payStatus !== "Rejected"))
+                return alert("यह UTR पहले ही इस्तेमाल हो चुका है।");
+            if(all.some(r => r.studentId === studentData.studentId && r.module === moduleName && r.payStatus !== "Rejected"))
+                return alert("इस paper का registration पहले से मौजूद है।");
+            await db.ref('theoryRegistrations').push({
+                studentId: studentData.studentId,
+                name: studentData.name,
+                loginId: document.getElementById('disp-login').value,
+                course: document.getElementById('course-container').innerText,
+                module: moduleName,
+                center: document.getElementById('sel-center').value,
+                txnId: document.getElementById('txn-id').innerText,
+                utr: utr,
                 amount: finalFee,
-                date: new Date().toLocaleDateString('en-GB')
-            };
-
-            if(studentFirebaseKey) {
-                const currentExtra = studentData.extraHistory || [];
-                currentExtra.push(paymentObj);
-                db.ref('students/' + studentFirebaseKey).update({ extraHistory: currentExtra });
-            }
-
-            // localStorage में सेट करें ताकि रसीद तुरंत खुल जाए
-            localStorage.setItem('lastReceipt', JSON.stringify({ id: studentData.studentId }));
-
-            alert("Registration Confirmed! रसीद जनरेट हो रही है...");
-            
-            // रसीद पोर्टल पर रीडायरेक्ट कर सकते हैं या पेज रीलोड कर सकते हैं
+                payStatus: "Pending",
+                timestamp: new Date().toLocaleString()
+            });
+            alert("Request भेज दी गई। Admin verify करेगा, उसके बाद admit card मिलेगा।");
             location.reload();
-        });
+        } catch(e) {
+            alert("Save नहीं हुआ, internet जाँच कर दोबारा कोशिश करें।");
+        } finally {
+            btn.disabled = false;
+        }
     }
 </script>
 
