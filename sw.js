@@ -1,5 +1,5 @@
 // SNT Service Worker: file badalne par VERSION badhayein (v3 -> v4)
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE = `snt-${VERSION}`;
 const CDN_CACHE = 'snt-cdn-v1';
 const HOME = 'Index.html';

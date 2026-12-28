@@ -13,7 +13,7 @@
         .verify-header { background: #22c55e; color: white; width: 100%; text-align: center; padding: 15px 0; font-weight: bold; font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 100; }
 
         /* Container Scaling for Responsive views */
-        #certificate-container { display: flex; justify-content: center; padding: 20px; transform: scale(0.9); transform-origin: top; }
+        #certificate-container { display: flex; justify-content: center; padding: 20px; flex-direction: column; align-items: center; gap: 30px; zoom: 0.9; }
         
         #certificate { 
             width: 1150px; height: 750px; display: flex; position: relative;
@@ -117,8 +117,9 @@
         .sig-cursive { font-family: 'Dancing Script', cursive; font-size: 26px; color: #1a237e; height: 35px; margin-bottom: 5px; }
         .sig-line { border-top: 1.5px solid #000; padding-top: 5px; font-weight: bold; font-size: 15px; color: #3b5998; }
 
-        @media (max-width: 1200px) { #certificate-container { transform: scale(0.6); } }
-        @media (max-width: 800px) { #certificate-container { transform: scale(0.4); } }
+        @media (max-width: 1200px) { #certificate-container { zoom: 0.6; } }
+        @media (max-width: 800px) { #certificate-container { zoom: 0.4; } }
+        @media (max-width: 500px) { #certificate-container { zoom: 0.3; padding: 10px; } }
     </style>
 </head>
 <body>
@@ -165,45 +166,48 @@
 
         const params = new URLSearchParams(window.location.search);
         const id = params.get('id');
+        const partKey = params.get('c');
+        const template = document.getElementById('certificate').cloneNode(true);
 
-        if (id) {
-            document.getElementById('v-id').innerText = id;
+        function fillCertificate(card, student, cert, part) {
+            const q = s => card.querySelector('#' + s);
+            q('v-id').innerText = id;
+            q('disp-name').innerText = student.name || cert.name || '';
+            q('student-photo').src = student.profilePicture || 'SNT.jpg';
+            q('disp-course').innerText = part.course || student.course || (student.courses ? student.courses[0] : "Computer Course");
+            q('s1-name').innerText = cert.n1 || '';
+            q('s2-name').innerText = cert.n2 || '';
+            if (part.startDate !== undefined) q('disp-duration').innerHTML = `at Munirka center. New Delhi <br><br> conducted from <span>${part.startDate}</span> to <span>${part.endDate}</span> <br><br> performance Grade: <span style="color:#22c55e; font-size:24px;">${part.grade}</span>`;
 
-            // 1. Fetch Student Identity
-            db.ref('students').orderByChild('studentId').equalTo(id).once('value', snapshot => {
-                if (snapshot.exists()) {
-                    const student = Object.values(snapshot.val())[0];
-                    document.getElementById('disp-name').innerText = student.name;
-                    document.getElementById('student-photo').src = student.profilePicture || 'SNT.jpg';
-                    document.getElementById('disp-course').innerText = student.course || (student.courses ? student.courses[0] : "Computer Course");
-                } else {
-                    alert("Record Not Found");
-                }
+            const list = q('topic-list');
+            list.innerHTML = "";
+            (part.topics || "").split(',').filter(t => t.trim()).forEach(t => {
+                const li = document.createElement('li');
+                li.innerText = t.trim();
+                list.appendChild(li);
             });
-
-            // 2. Fetch Saved Certificate Data (Permanent Data)
-            db.ref('certificates/' + id).once('value', snapshot => {
-                if (snapshot.exists()) {
-                    const cert = snapshot.val();
-                    document.getElementById('s1-name').innerText = cert.n1 || '';
-                    document.getElementById('s2-name').innerText = cert.n2 || '';
-                    document.getElementById('disp-duration').innerHTML = `at Munirka center. New Delhi <br><br> conducted from <span>${cert.startDate}</span> to <span>${cert.endDate}</span> <br><br> performance Grade: <span style="color:#22c55e; font-size:24px;">${cert.grade}</span>`;
-
-                    // Load Topics
-                    if (cert.topics) {
-                        const list = document.getElementById('topic-list');
-                        list.innerHTML = "";
-                        cert.topics.split(',').forEach(topic => {
-                            const li = document.createElement('li');
-                            li.innerText = topic.trim();
-                            list.appendChild(li);
-                        });
-                    }
-                }
-            });
-        } else {
-            document.body.innerHTML = "<h2 style='text-align:center; margin-top:50px;'>No ID Provided for Verification</h2>";
         }
+
+        async function loadRecord() {
+            const stuSnap = await db.ref('students').orderByChild('studentId').equalTo(id).once('value');
+            if (!stuSnap.exists()) return alert("Record Not Found");
+            const student = Object.values(stuSnap.val())[0];
+            const certSnap = await db.ref('certificates/' + id).once('value');
+            const cert = certSnap.val() || {};
+
+            // Combo: teeno dikhao, jiska QR scan hua wo sabse upar
+            const parts = cert.combo ? [...cert.combo].sort((a, b) => (b.key === partKey) - (a.key === partKey)) : [cert];
+            const box = document.getElementById('certificate-container');
+            box.innerHTML = "";
+            parts.forEach(part => {
+                const card = template.cloneNode(true);
+                box.appendChild(card);
+                fillCertificate(card, student, cert, part);
+            });
+        }
+
+        if (id) loadRecord();
+        else document.body.innerHTML = "<h2 style='text-align:center; margin-top:50px;'>No ID Provided for Verification</h2>";
     </script>
 </body>
 </html>

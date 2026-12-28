@@ -39,6 +39,20 @@
             </div>
         </div>
 
+        <div class="input-group">
+            <label>Certificate Course</label>
+            <select id="courseSelect" onchange="changeCourse()">
+                <option value="">-- Course chunein --</option>
+                <option value="COMBO">Combo Course (3 Certificates)</option>
+                <option>Computer Basics</option><option>Computer Foundation</option><option>C++</option><option>Java</option>
+                <option>DCA &amp; ADCA</option><option>CCC</option><option>'O' Level</option><option>Web Design</option>
+                <option>Python</option><option>Tally</option><option>Adv Excel</option><option>Hardware</option>
+            </select>
+        </div>
+
+        <div id="comboBox" style="display:none;"></div>
+
+        <div id="singleBox">
         <div class="input-group" style="display: flex; gap: 10px;">
             <div style="flex:1"><label>Start Date</label><input type="date" id="startDate"></div>
             <div style="flex:1"><label>End Date</label><input type="date" id="endDate"></div>
@@ -58,6 +72,8 @@
             <label>Topics Covered (For this Course)</label>
             <textarea id="topics" rows="4" placeholder="Example: MS OFFICE, TALLY, INTERNET"></textarea>
             <small style="color: #666;">Note: Inka use isi course ke sabhi students ke liye hoga.</small>
+        </div>
+
         </div>
 
         <div class="input-group">
@@ -80,6 +96,41 @@
 
         let selectedCourse = "";
 
+        // Combo ke 3 certificate: naam aur default topics yahan badlein
+        const COMBO = [
+            { key: 'foundation', course: 'Computer Foundation Course', topics: 'Computer Fundamentals, Windows, MS Word, MS Excel, MS PowerPoint, Internet & Email' },
+            { key: 'accounts', course: 'Advanced Excel with Tally ERP 9 & Prime', topics: 'Advanced Excel, Formulas & Functions, Pivot Table, Tally ERP 9, Tally Prime, GST' },
+            { key: 'ccc', course: 'Course on Computer Concepts (CCC)', topics: 'Computer Fundamentals, LibreOffice, Internet & WWW, E-Mail, Digital Financial Services, Cyber Security' }
+        ];
+        const topicKey = c => c.replace(/\s+/g, '_').replace(/[.#$\[\]\/]/g, '-').toUpperCase();
+
+        const gradeOptions = document.getElementById('grade').innerHTML;
+        document.getElementById('comboBox').innerHTML = COMBO.map(p => `
+            <fieldset style="margin-bottom:12px; border:1px solid #3b5998; border-radius:8px;">
+                <legend style="font-weight:bold; color:#3b5998;">${p.course}</legend>
+                <label>Start Date</label><input type="date" id="${p.key}_start">
+                <label>End Date</label><input type="date" id="${p.key}_end">
+                <label>Grade</label><select id="${p.key}_grade">${gradeOptions}</select>
+                <label>Topics</label><textarea id="${p.key}_topics" rows="3"></textarea>
+            </fieldset>`).join('');
+
+        async function savedTopics(course) {
+            const snap = await db.ref('courseTopics/' + topicKey(course)).once('value');
+            return snap.val() || "";
+        }
+
+        async function changeCourse() {
+            selectedCourse = document.getElementById('courseSelect').value;
+            const isCombo = selectedCourse === 'COMBO';
+            document.getElementById('comboBox').style.display = isCombo ? 'block' : 'none';
+            document.getElementById('singleBox').style.display = isCombo ? 'none' : 'block';
+            if (isCombo) {
+                for (const p of COMBO) document.getElementById(p.key + '_topics').value = await savedTopics(p.course) || p.topics;
+            } else {
+                document.getElementById('topics').value = selectedCourse ? await savedTopics(selectedCourse) : "";
+            }
+        }
+
         async function fetchStudent() {
             const id = document.getElementById('stuId').value.trim().toUpperCase();
             if(!id) return;
@@ -87,21 +138,17 @@
             db.ref('students').orderByChild('studentId').equalTo(id).once('value', async snapshot => {
                 if (snapshot.exists()) {
                     const student = Object.values(snapshot.val())[0];
-                    selectedCourse = student.course || (student.courses ? student.courses[0] : "N/A");
+                    const courses = [].concat(student.courses || student.course || []);
+                    const studentCourse = courses.includes('Combo') ? 'COMBO' : (courses[0] || "");
                     
                     document.getElementById('studentInfo').style.display = 'flex';
                     document.getElementById('viewName').innerText = student.name;
-                    document.getElementById('viewCourse').innerText = selectedCourse;
+                    document.getElementById('viewCourse').innerText = courses.join(', ') || 'N/A';
                     document.getElementById('viewPhoto').src = student.profilePicture || 'SNT.jpg';
                     document.getElementById('genBtn').disabled = false;
 
-                    // --- Smart Feature: Course ke default topics fetch karna ---
-                    const topicSnap = await db.ref('courseTopics/' + selectedCourse.replace(/\s+/g, '_').toUpperCase()).once('value');
-                    if(topicSnap.exists()){
-                        document.getElementById('topics').value = topicSnap.val();
-                    } else {
-                        document.getElementById('topics').value = ""; 
-                    }
+                    document.getElementById('courseSelect').value = studentCourse;
+                    await changeCourse();
                 } else { alert("Student ID not found!"); }
             });
         }
@@ -109,7 +156,7 @@
         function saveAndGenerate() {
             const id = document.getElementById('stuId').value.trim().toUpperCase();
             const topicsText = document.getElementById('topics').value;
-            const courseKey = selectedCourse.replace(/\s+/g, '_').toUpperCase();
+            if (!selectedCourse) return alert("Pehle course chunein!");
 
             const certData = {
                 studentId: id,
@@ -125,11 +172,25 @@
 
             // Dono jagah data update karein: Student record mein aur Global Course record mein
             const updates = {};
+            if (selectedCourse === 'COMBO') {
+                const val = x => document.getElementById(x).value;
+                certData.combo = COMBO.map(p => ({
+                    key: p.key, course: p.course,
+                    startDate: val(p.key + '_start'), endDate: val(p.key + '_end'),
+                    grade: val(p.key + '_grade'), topics: val(p.key + '_topics')
+                }));
+                if (certData.combo.some(p => !p.startDate || !p.endDate)) return alert("Teeno course ki Start aur End date bharein!");
+                certData.combo.forEach(p => updates['courseTopics/' + topicKey(p.course)] = p.topics);
+                // Purane pages ke liye top-level mein pehla certificate
+                const { key, ...first } = certData.combo[0];
+                Object.assign(certData, first);
+            } else {
+                updates['courseTopics/' + topicKey(selectedCourse)] = topicsText;
+            }
             updates['certificates/' + id] = certData;
-            updates['courseTopics/' + courseKey] = topicsText;
 
             db.ref().update(updates).then(() => {
-                alert("Saved! Topics updated for all " + selectedCourse + " students.");
+                alert(certData.combo ? "Saved! 3 certificate ready hain." : "Saved! Topics updated for all " + selectedCourse + " students.");
                 window.open(`basic.html?id=${id}`, '_blank');
             });
         }
