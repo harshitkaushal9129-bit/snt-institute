@@ -285,7 +285,7 @@
             usersData = [];
             if (data) {
                 Object.keys(data).forEach((key) => {
-                    let u = data[key]; u.id = key; usersData.push(u);
+                    let u = sntClean(data[key]); u.id = key; usersData.push(u);
                     
                     container.innerHTML += `
                       <div class="student-card" id="card-${key}" onclick="openStudentDetails('${key}', event)">
@@ -623,5 +623,115 @@
         document.getElementById('main-gate-lock').style.display = 'flex';
     };
   </script>
+
+<style>
+:root{--ink:#17213a;--paper:#eef1f6;--card:#fff;--line:#d8deea}
+body{background:var(--paper);color:var(--ink);max-width:1280px;margin:auto;padding:12px 12px 120px}
+header{background:var(--ink);border-bottom:5px solid var(--primary);border-radius:12px}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+#stats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px}
+#stats b{display:block;font-size:22px}
+#tk{margin:10px 0}
+#tk details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px;padding:10px}
+#tk summary{cursor:pointer;font-weight:700}
+#tk .g{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#tk button,.qa button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 9px;font-size:13px;cursor:pointer}
+#tk button.on{background:var(--ink);color:#fff}
+.student-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}
+.student-card{flex-direction:column;background:var(--card)}
+.student-info{min-width:0;overflow-wrap:anywhere}
+.qa{display:flex;flex-wrap:wrap;gap:5px;padding:8px}
+.selected-card{outline:4px solid var(--secondary)}
+.controls{position:fixed;left:0;right:0;bottom:0;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:10px;background:var(--card);border-top:1px solid var(--line);margin:0}
+.controls .btn{flex:1 0 auto;width:auto;margin:0}
+.student-grid.list{grid-template-columns:1fr}
+.compact .profile-img,.nophoto .profile-img,.compact .qa{display:none}
+.blur .student-info p{filter:blur(4px)}
+body.dark{--paper:#0e1424;--card:#1b243b;--ink:#eef1f6;--line:#34405f}
+body.dark header{background:#1b243b}
+body.dark .modal-content{color:#222}
+@media print{.controls,#tk,.search-container,.qa{display:none!important}}
+</style>
+<script>
+function sntClean(v){
+ if(typeof v==='string')return v.startsWith('data:image/')&&!/["'<> ]/.test(v)?v:v.replace(/[<>`]/g,'').replace(/'/g,'’').replace(/"/g,'”');
+ if(v&&typeof v==='object')for(const k in v)v[k]=sntClean(v[k]);
+ return v;
+}
+(()=>{
+const $=id=>document.getElementById(id), grid=$('student-container'), box=$('search-input').parentNode;
+const stats=document.createElement('div');stats.id='stats';const tk=document.createElement('div');tk.id='tk';box.before(stats);box.after(tk);
+const el=(tag,p,t,fn)=>{const e=document.createElement(tag);if(t)e.textContent=t;if(fn)e.onclick=fn;p.appendChild(e);return e};
+const group=t=>{const d=el('details',tk);el('summary',d,t);const g=el('div',d);g.className='g';return g};
+const list=v=>[].concat(v||[]).join(', ');
+const fees=u=>Object.values(u.paymentHistory||{}).reduce((a,p)=>a+(+p.amount||0),0);
+const extra=u=>Object.values(u.extraHistory||{}).reduce((a,p)=>a+(+p.amount||0),0);
+const paid=u=>Object.values(u.paymentHistory||{}).some(p=>String(p.month).startsWith(MONTHS[new Date().getMonth()]));
+const day=u=>u.admissionDate||'';
+const today=()=>new Date().toLocaleDateString('en-CA');
+let filters=new Map(), sorter=null;
+const card=u=>$('card-'+u.id);
+const shown=()=>usersData.filter(u=>card(u)&&card(u).style.display!=='none');
+const picked=()=>usersData.filter(u=>card(u)&&card(u).querySelector('.st-check').checked);
+const target=()=>picked().length?picked():shown();
+function apply(){
+ const t=$('search-input').value.toLowerCase();
+ usersData.forEach(u=>{const c=card(u);if(!c)return;
+  const text=[u.name,u.mobile,u.email,u.studentId,u.fatherName,u.address,list(u.courses)].join(' ').toLowerCase();
+  c.style.display=text.includes(t)&&[...filters.values()].every(f=>f(u))?'':'none'});
+ const v=shown(),sum=a=>usersData.reduce((n,u)=>n+a(u),0);
+ stats.innerHTML='';[['Kul students',usersData.length],['Dikh rahe',v.length],['Pending',usersData.filter(u=>u.registrationStatus==='Pending').length],['Is mahine baaki',usersData.filter(u=>!paid(u)).length],['Fees jama ₹',sum(fees)],['Other charge ₹',sum(extra)]].forEach(([k,n])=>{const d=el('div',stats,k);el('b',d,String(n))});
+}
+window.filterCards=apply;
+const filterBtn=(g,name,fn)=>{const b=el('button',g,name,()=>{filters.has(b)?filters.delete(b):filters.set(b,fn);b.classList.toggle('on');apply()})};
+let g=group('Course filter');
+['Computer Basics','Computer Foundation','C++','Java','DCA & ADCA','CCC','’O’ Level','Web Design','Python','Tally','Adv Excel','Hardware','Combo'].forEach(c=>filterBtn(g,c,u=>[].concat(u.courses||[]).includes(c)));
+g=group('Batch, fees aur status filter');
+['Mon-Fri (M)','Mon-Fri (E)','Mon-Sat','Sat-Sun'].forEach(x=>filterBtn(g,x,u=>[].concat(u.batches||[]).includes(x)));
+[['Male',u=>u.gender==='Male'],['Female',u=>u.gender==='Female'],['Pending',u=>u.registrationStatus==='Pending'],['Verified',u=>u.registrationStatus==='Verified'],['Fees di',paid],['Fees baaki',u=>!paid(u)],['Bina photo',u=>!u.profilePicture],['Aaj admission',u=>day(u)===today()],['Pichhle 7 din',u=>Date.now()-new Date(day(u))<7*864e5],['Email wale',u=>(u.email||'').includes('@')]].forEach(([n,f])=>filterBtn(g,n,f));
+g=group('Admission mahina (saare saal)');
+MONTHS.forEach((m,i)=>filterBtn(g,m,u=>+day(u).split('-')[1]===i+1));
+el('button',g,'Saare filter hatayein',()=>{filters.clear();tk.querySelectorAll('.on').forEach(b=>b.classList.remove('on'));$('search-input').value='';apply()});
+const F={Naam:u=>u.name,ID:u=>u.studentId,Pita:u=>u.fatherName,Mobile:u=>u.mobile,Email:u=>u.email,Pata:u=>u.address,Course:u=>list(u.courses),Batch:u=>list(u.batches),Date:day,Qualification:u=>u.lastQualification,Fees:fees,Charge:extra};
+function order(){if(sorter)[...usersData].sort(sorter).forEach(u=>card(u)&&grid.appendChild(card(u)))}
+g=group('Sort');
+['Naam','ID','Pita','Pata','Course','Batch','Date','Qualification','Fees','Charge'].forEach(k=>[1,-1].forEach(d=>el('button',g,k+(d>0?' ↑':' ↓'),()=>{sorter=(a,b)=>d*String(F[k](a)??'').localeCompare(String(F[k](b)??''),undefined,{numeric:true});order()})));
+const copy=t=>navigator.clipboard.writeText(t).then(()=>alert('Copy ho gaya'));
+g=group('Copy (chune hue, warna dikh rahe)');
+Object.keys(F).forEach(k=>el('button',g,k,()=>copy(target().map(F[k]).join('\n'))));
+const save=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()};
+const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const csv=(rows,keys=Object.keys(F))=>save('snt-'+today()+'.csv','\ufeff'+[keys,...rows.map(u=>keys.map(k=>F[k](u)))].map(r=>r.map(cell).join()).join('\n'),'text/csv');
+g=group('Export aur print');
+el('button',g,'Excel CSV (chune/dikh rahe)',()=>csv(target()));
+el('button',g,'Sabka CSV',()=>csv(usersData));
+el('button',g,'Contact list CSV',()=>csv(target(),['Naam','Mobile','Email']));
+el('button',g,'Fees report CSV',()=>csv(target(),['Naam','ID','Fees','Charge']));
+el('button',g,'JSON backup',()=>save('snt-backup-'+today()+'.json',JSON.stringify(usersData),'application/json'));
+el('button',g,'Print',()=>print());
+g=group('Select aur bulk kaam');
+const mark=fn=>{shown().forEach(u=>{const c=card(u),x=c.querySelector('.st-check');x.checked=fn(x.checked);c.classList.toggle('selected-card',x.checked)})};
+el('button',g,'Sab chunein',()=>mark(()=>true));
+el('button',g,'Chayan hatayein',()=>mark(()=>false));
+el('button',g,'Ulta chunein',()=>mark(x=>!x));
+el('button',g,'Bulk email (BCC)',()=>location.href='mailto:?bcc='+target().map(u=>u.email).filter(e=>String(e).includes('@')).join(','));
+el('button',g,'Chune hue Verified karein',()=>{const p=picked();if(!p.length)return alert('Pehle students chunein');if(confirm(p.length+' students ka payment bank mein check kar liya?'))p.forEach(u=>db.ref('students/'+u.id).update({registrationStatus:'Verified'}))});
+g=group('View');
+[['Dark mode',()=>document.body.classList.toggle('dark')],['List / Grid',()=>grid.classList.toggle('list')],['Compact',()=>grid.classList.toggle('compact')],['Photo chhupayein',()=>grid.classList.toggle('nophoto')],['Privacy blur',()=>grid.classList.toggle('blur')],['Bada text',()=>document.body.style.zoom=1.15],['Chhota text',()=>document.body.style.zoom=.9],['Normal text',()=>document.body.style.zoom=1],['Fullscreen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()],['Upar',()=>scrollTo(0,0)],['Neeche',()=>scrollTo(0,document.body.scrollHeight)],['Lock karein',()=>location.reload()]].forEach(([n,f])=>el('button',g,n,f));
+const wa=(u,m)=>open('https://wa.me/91'+String(u.mobile).replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(m));
+function decorate(){
+ usersData.forEach(u=>{const c=card(u);if(!c||c.querySelector('.qa'))return;const q=el('div',c);q.className='qa';q.onclick=e=>e.stopPropagation();
+  el('button',q,'Call',()=>location.href='tel:'+u.mobile);
+  el('button',q,'WhatsApp',()=>wa(u,'Namaste '+u.name+', SNT Computer Institute se.'));
+  el('button',q,'Fees reminder',()=>wa(u,u.name+', aapki '+MONTHS[new Date().getMonth()]+' ki fees baaki hai. SNT Computer Institute'));
+  el('button',q,'Welcome',()=>wa(u,'Swagat hai '+u.name+'! Aapki ID: '+u.studentId));
+  el('button',q,'Email',()=>location.href='mailto:'+u.email);
+  el('button',q,'ID copy',()=>copy(u.studentId))});
+ order();apply();
+}
+const mo=new MutationObserver(()=>{mo.disconnect();decorate();mo.observe(grid,{childList:true})});
+mo.observe(grid,{childList:true});apply();
+})();
+</script>
 </body>
 </html>
