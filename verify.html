@@ -155,7 +155,7 @@
                 
                 <div class="footer-info">
                     <div class="f-top">
-                        <div class="f-info">Course Duration : <span id="d-hours">---</span> Hrs<br>Date of Issue : <span id="d-issue">---</span><br>Branch Code : Rud | Verification ID : <span id="v-id"></span><br>SNT Super Net Technologies pvt limited</div>
+                        <div class="f-info">Course Duration : <span id="d-hours">---</span> Hrs<br>Date of Issue : <span id="d-issue">---</span><br>Branch Code : <span id="d-branch">Rud</span> | Verification ID : <span id="v-id"></span><br>SNT Super Net Technologies pvt limited</div>
                         <div class="sig-box"><div id="s1-name" class="sig-cursive"></div><div class="sig-line">Examining Authority</div></div>
                         <div class="sig-box"><div id="s2-name" class="sig-cursive"></div><div class="sig-line">Chairman</div></div>
                     </div>
@@ -184,6 +184,7 @@
             q('disp-course').innerText = part.course || student.course || (student.courses ? student.courses[0] : "Computer Course");
             q('d-hours').innerText = part.hours || (part.course && part.course.includes('Foundation') ? '290' : '---');
             q('d-issue').innerText = dmy(cert.issueDate);
+            q('d-branch').innerText = cert.branchCode || 'Rud';
             q('s1-name').innerText = cert.n1 || '';
             q('s2-name').innerText = cert.n2 || '';
             if (part.startDate !== undefined) q('disp-duration').innerHTML = `at Munirka center. New Delhi <br><br> conducted from <span>${dmy(part.startDate)}</span> to <span>${dmy(part.endDate)}</span> <br><br> performance: <span style="color:#22c55e; font-size:24px;">${part.grade}</span>`;

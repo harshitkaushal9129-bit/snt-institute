@@ -153,7 +153,7 @@
 
                 <div class="footer-info">
                     <div class="f-top">
-                        <div class="f-info">Course Duration : <span id="d-hours">---</span> Hrs<br>Date of Issue : <span id="d-issue">---</span><br>Branch Code : Rud<br>SNT Super Net Technologies pvt limited</div>
+                        <div class="f-info">Course Duration : <span id="d-hours">---</span> Hrs<br>Date of Issue : <span id="d-issue">---</span><br>Branch Code : <span id="d-branch">Rud</span><br>SNT Super Net Technologies pvt limited</div>
                         <div class="sig-box"><div id="s1-name" class="sig-cursive"></div><div class="sig-line">Examining Authority</div></div>
                         <div class="sig-box"><div id="s2-name" class="sig-cursive"></div><div class="sig-line">Chairman</div></div>
                     </div>
@@ -181,6 +181,7 @@
             q('disp-grade').innerText = part.grade;
             q('d-hours').innerText = part.hours || (part.course && part.course.includes('Foundation') ? '290' : '---');
             q('d-issue').innerText = dmy(cert.issueDate);
+            q('d-branch').innerText = cert.branchCode || 'Rud';
             q('s1-name').innerText = cert.n1;
             q('s2-name').innerText = cert.n2;
             q('student-photo').src = photo;

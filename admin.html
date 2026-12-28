@@ -83,6 +83,11 @@
         </div>
 
         <div class="input-group">
+            <label>Branch Code</label>
+            <input type="text" id="branchCode" value="Rud" placeholder="Branch Code">
+        </div>
+
+        <div class="input-group">
             <label>Authority Name</label>
             <input type="text" id="sigName1" placeholder="Examining Authority Name">
         </div>
@@ -176,6 +181,7 @@
                 topics: topicsText,
                 hours: document.getElementById('hours').value,
                 issueDate: document.getElementById('issueDate').value,
+                branchCode: document.getElementById('branchCode').value.trim() || 'Rud',
                 n1: document.getElementById('sigName1').value || "Authorized Signature",
                 n2: document.getElementById('sigName2').value || "Director Signature"
             };
