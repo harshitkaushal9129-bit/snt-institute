@@ -53,6 +53,7 @@
         <div id="comboBox" style="display:none;"></div>
 
         <div id="singleBox">
+        <div class="input-group"><label>Course Duration (Hours)</label><input type="number" id="hours"></div>
         <div class="input-group" style="display: flex; gap: 10px;">
             <div style="flex:1"><label>Start Date</label><input type="date" id="startDate"></div>
             <div style="flex:1"><label>End Date</label><input type="date" id="endDate"></div>
@@ -77,6 +78,11 @@
         </div>
 
         <div class="input-group">
+            <label>Date of Issue</label>
+            <input type="date" id="issueDate">
+        </div>
+
+        <div class="input-group">
             <label>Authority Name</label>
             <input type="text" id="sigName1" placeholder="Examining Authority Name">
         </div>
@@ -95,6 +101,7 @@
         const db = firebase.database();
 
         let selectedCourse = "";
+        document.getElementById('issueDate').value = new Date().toLocaleDateString('en-CA');
 
         // Combo ke 3 certificate: naam aur default topics yahan badlein
         const COMBO = [
@@ -111,6 +118,7 @@
                 <label>Start Date</label><input type="date" id="${p.key}_start">
                 <label>End Date</label><input type="date" id="${p.key}_end">
                 <label>Grade</label><select id="${p.key}_grade">${gradeOptions}</select>
+                <label>Duration (Hours)</label><input type="number" id="${p.key}_hours" value="${p.key === 'foundation' ? 290 : ''}">
                 <label>Topics</label><textarea id="${p.key}_topics" rows="3"></textarea>
             </fieldset>`).join('');
 
@@ -166,6 +174,8 @@
                 endDate: document.getElementById('endDate').value,
                 grade: document.getElementById('grade').value,
                 topics: topicsText,
+                hours: document.getElementById('hours').value,
+                issueDate: document.getElementById('issueDate').value,
                 n1: document.getElementById('sigName1').value || "Authorized Signature",
                 n2: document.getElementById('sigName2').value || "Director Signature"
             };
@@ -177,7 +187,7 @@
                 certData.combo = COMBO.map(p => ({
                     key: p.key, course: p.course,
                     startDate: val(p.key + '_start'), endDate: val(p.key + '_end'),
-                    grade: val(p.key + '_grade'), topics: val(p.key + '_topics')
+                    grade: val(p.key + '_grade'), hours: val(p.key + '_hours'), topics: val(p.key + '_topics')
                 }));
                 if (certData.combo.some(p => !p.startDate || !p.endDate)) return alert("Teeno course ki Start aur End date bharein!");
                 certData.combo.forEach(p => updates['courseTopics/' + topicKey(p.course)] = p.topics);

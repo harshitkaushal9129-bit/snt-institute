@@ -103,11 +103,14 @@
         
         .student-name { font-size: 45px; font-weight: bold; border-bottom: 2px solid #000; display: inline-block; padding: 0 30px; text-transform: uppercase; margin: 15px 0; color: #333; }
         
-        /* Footer & Signatures */
-        .footer-info { position: absolute; bottom: 50px; width: 92%; display: flex; justify-content: space-between; align-items: flex-end; left: 30px; }
-        .sig-box { text-align: center; width: 220px; }
-        .sig-cursive { font-family: 'Dancing Script', cursive; font-size: 26px; color: #1a237e; height: 35px; margin-bottom: 5px; }
-        .sig-line { border-top: 1.5px solid #000; padding-top: 5px; font-weight: bold; font-size: 15px; color: #3b5998; }
+        /* Footer (asli certificate jaisa) */
+        .footer-info { position: absolute; left: 0; right: 0; bottom: 0; height: 170px; box-sizing: border-box; padding: 8px 14px; background: #3fb4d0 !important; color: #111; font-family: Arial, sans-serif; font-weight: bold; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .f-top { display: flex; justify-content: space-between; align-items: flex-end; height: 92px; font-size: 14px; line-height: 1.4; }
+        .f-info { width: 350px; }
+        .sig-box { text-align: center; width: 225px; }
+        .sig-cursive { font-family: 'Dancing Script', cursive; font-size: 21px; color: #1a237e; height: 35px; white-space: nowrap; }
+        .sig-line { font-size: 15px; color: #111; }
+        .f-addr { font-size: 12px; line-height: 1.5; margin-top: 6px; }
 
         #certificate-container { flex-direction: column; align-items: center; gap: 20px; }
         @page { size: A4 landscape; margin: 0; }
@@ -140,8 +143,8 @@
                 <p style="font-size: 24px; font-style: italic; margin: 25px 0 5px 0;">This certificate is awarded to</p>
                 <div class="student-name" id="disp-name">Student Name</div>
                 <p style="font-size: 20px; margin-top: 10px;">in recognition of successful completion of <br><b id="disp-course" style="font-size: 24px; color: #3b5998;">---</b></p>
-                <p style="font-size: 22px; font-weight: bold; margin-top: 20px;">at Munirka center. New Delhi <br><br> conducted from <span id="disp-start">---</span> to <span id="disp-end">---</span></p>
-                <p style="font-size: 22px; font-weight: bold;">his/her performance was <br> Grade: <span id="disp-grade" style="color:#22c55e; font-size:28px;">---</span></p>
+                <p style="font-size: 22px; font-weight: bold; margin-top: 20px;">at Munirka center. New Delhi <br><br> Conducted from <span id="disp-start">---</span> to <span id="disp-end">---</span></p>
+                <p style="font-size: 22px; font-weight: bold;">his/her performance was <br> <span id="disp-grade" style="color:#22c55e; font-size:28px;">---</span></p>
                 
                 <div id="qrcode-container">
                     <div id="qrcode"></div>
@@ -149,9 +152,12 @@
                 </div>
 
                 <div class="footer-info">
-                    <div style="text-align:left; font-size:13px; font-weight:bold; color: #555;">Registration No: SNT/CERT/2026<br>Branch: Rudauli, Ayodhya</div>
-                    <div class="sig-box"><div id="s1-name" class="sig-cursive"></div><div class="sig-line">Examining Authority</div></div>
-                    <div class="sig-box"><div id="s2-name" class="sig-cursive"></div><div class="sig-line">Managing Director</div></div>
+                    <div class="f-top">
+                        <div class="f-info">Course Duration : <span id="d-hours">---</span> Hrs<br>Date of Issue : <span id="d-issue">---</span><br>Branch Code : Rud<br>SNT Super Net Technologies pvt limited</div>
+                        <div class="sig-box"><div id="s1-name" class="sig-cursive"></div><div class="sig-line">Examining Authority</div></div>
+                        <div class="sig-box"><div id="s2-name" class="sig-cursive"></div><div class="sig-line">Chairman</div></div>
+                    </div>
+                    <div class="f-addr">Branch Office : Mohalla Pure Kazi, Near Hindu Inter College, Rudauli, Ayodhya, Uttar Pradesh<br>Corporate Office : D-211, Ist Floor, 108, Laxman Plaza, Munirka, New Delhi - 110067<br>www.snteducation.com</div>
                 </div>
             </div>
         </div>
@@ -165,13 +171,16 @@
         const template = document.getElementById('certificate').cloneNode(true);
 
         // Ek certificate bharna (card ke andar hi elements dhoondhta hai)
+        const dmy = d => d ? d.split('-').reverse().join('/') : '---';
         function fillCertificate(card, cert, part, photo, id) {
             const q = s => card.querySelector('#' + s);
             q('disp-name').innerText = cert.name;
             q('disp-course').innerText = part.course;
-            q('disp-start').innerText = part.startDate;
-            q('disp-end').innerText = part.endDate;
+            q('disp-start').innerText = dmy(part.startDate);
+            q('disp-end').innerText = dmy(part.endDate);
             q('disp-grade').innerText = part.grade;
+            q('d-hours').innerText = part.hours || (part.course && part.course.includes('Foundation') ? '290' : '---');
+            q('d-issue').innerText = dmy(cert.issueDate);
             q('s1-name').innerText = cert.n1;
             q('s2-name').innerText = cert.n2;
             q('student-photo').src = photo;
