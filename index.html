@@ -178,11 +178,6 @@
 
     <footer class="custom-footer">
         <div class="social-links">
-            <a href="https://harshitkaushal9129-bit.github.io/snt-institute/display.html" 
-               target="_blank" 
-               style="display: inline-block; padding: 12px 24px; background-color: #2563eb; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; font-family: 'Inter', sans-serif; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);">
-               View Student Data (Display Portal)
-            </a>
 
             <a href="https://wa.me/919129191898" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
             <a href="mailto:harshitkaushal9129@gmail.com"><i class="fa-solid fa-envelope"></i></a>
@@ -229,7 +224,7 @@
 
             const yearSel = document.getElementById('dob-year');
             const currY = new Date().getFullYear();
-            for(let i=currY; i>=1990; i--) { let opt = document.createElement('option'); opt.value = i; opt.innerHTML = i; yearSel.appendChild(opt); }
+            for(let i=currY; i>=1950; i--) { let opt = document.createElement('option'); opt.value = i; opt.innerHTML = i; yearSel.appendChild(opt); }
             
             const dateInput = document.getElementById('current-date');
             if(dateInput) dateInput.valueAsDate = new Date();
@@ -261,6 +256,7 @@
                 
                 // Save base64
                 capturedImageBase64 = cameraCanvas.toDataURL('image/jpeg', 0.8);
+                window.sntNoCam = false;
                 
                 // Preview update
                 document.getElementById('display-profile').src = capturedImageBase64;
@@ -281,6 +277,7 @@
         btnNext.addEventListener('click', () => {
             const nameVal = document.getElementById('name').value.trim();
             const phoneVal = document.getElementById('phone').value.trim();
+            if(!window.sntValidate()) return;
             if(!nameVal || !phoneVal) { alert("कृपया अपना नाम और मोबाइल नंबर भरें!"); return; }
 
             const qrContainer = document.getElementById('qr-container');
@@ -297,7 +294,7 @@
             e.preventDefault();
             
             const utrVal = document.getElementById('utr-number').value.trim();
-            if(!utrVal) { alert("कृपया Transaction UTR संख्या दर्ज करें!"); return; }
+            if(!/^\d{12}$/.test(utrVal)) { alert("कृपया 12 अंकों का UTR नंबर दर्ज करें!"); return; }
 
             const submitBtn = document.getElementById('final-submit-btn');
             submitBtn.innerText = "Processing...";
@@ -306,20 +303,10 @@
             const formData = new FormData(form);
             const profilePictureFile = document.getElementById('profile-picture').files[0];
 
-            // File to Base64 function
-            const readAsBase64 = (file) => {
-                return new Promise((resolve) => {
-                    if (!file || file.size > 1048576) resolve(""); // Max 1MB limit check
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(reader.result);
-                    reader.readAsDataURL(file);
-                });
-            };
-
             // Read uploaded file, if not present fallback to captured image
-            readAsBase64(profilePictureFile).then((uploadedImgBase64) => {
+            window.sntCompress(profilePictureFile).then((uploadedImgBase64) => {
                 // Prioritize uploaded image, then live camera capture
-                const finalProfileImg = uploadedImgBase64 || capturedImageBase64 || "";
+                const finalProfileImg = uploadedImgBase64 || (window.sntNoCam ? "" : capturedImageBase64) || "";
 
                 const selectedCourses = Array.from(document.querySelectorAll('input[name="course"]:checked')).map(c => c.value);
                 const selectedBatches = Array.from(document.querySelectorAll('input[name="batch"]:checked')).map(b => b.value);
@@ -352,25 +339,7 @@
                 };
 
                 set(newStudentRef, data).then(() => {
-                    const msg = encodeURIComponent(
-                        `*SNT COMPUTER INSTITUTE - ADMISSION FORM*\n\n` +
-                        `*Student ID:* ${customId}\n` +
-                        `*Name:* ${data.name}\n` +
-                        `*Course:* ${data.courses.join(', ')}\n` +
-                        `*Phone:* ${data.mobile}\n` +
-                        `*UTR No:* ${data.utrNumber}\n` +
-                        `*Batch:* ${data.batches.join(', ')}\n` +
-                        `*Address:* ${data.address}\n\n` +
-                        `_Registration Details Submitted Successfully._`
-                    );
-
-                    alert("सफल! आपकी ID है: " + customId + "\nविवरण WhatsApp पर भेजने के लिए OK दबाएं।");
-
-                    window.open(`whatsapp://send?phone=919129191898&text=${msg}`, '_blank');
-                    setTimeout(() => {
-                        window.location.href = `whatsapp://send?phone=91${data.mobile}&text=${msg}`;
-                    }, 1500);
-
+                    window.sntSuccess(data);
                 }).catch(err => { alert("Error: " + err.message); submitBtn.disabled = false; submitBtn.innerText = "I HAVE PAID - FINAL SUBMIT"; });
             });
         });
@@ -410,6 +379,106 @@
 
         form.addEventListener('input', updateProgress);
     </script>
+
+<style>
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+#tools button,.sbtn{border:1px solid #cbd5e1;background:#fff;color:#1e293b;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none}
+#info{font-size:14px;margin-bottom:12px;color:#475569}
+#done{display:none;position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:10001;overflow:auto;padding:16px}
+#done .box{max-width:460px;margin:auto;background:#fff;color:#1e293b;border-radius:16px;padding:20px;user-select:text}
+#done img{width:100%;border:1px solid #e2e8f0;border-radius:8px}
+#done .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#sig{border:2px dashed #2563eb;border-radius:8px;width:100%;height:130px;touch-action:none;background:#fff}
+body.dark{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9}
+body.dark label,body.dark #info{color:#cbd5e1}
+body.dark .grid-container{background:#334155}
+body.dark #payment-box{color:#1e293b} body.dark #payment-box label{color:#475569}
+</style>
+<div id="done"><div class="box"><h2>Registration ho gaya</h2><p>Aapki ID: <b id="did"></b></p><img id="card" alt="ID card"><div class="acts" id="acts"></div><p style="font-size:13px">Gmail khulne par <b>Send</b> dabayein. Photo wali image Downloads se attach karein.</p></div></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), f=$('admission-form'), q=n=>f.querySelector(`[name="${n}"]`);
+const INST='harshitkaushal9129@gmail.com', KEY='sntDraft';
+const btn=(box,t,fn)=>{const b=document.createElement('button');b.type='button';b.className='sbtn';b.textContent=t;b.onclick=fn;box.appendChild(b);return b};
+const bar=document.createElement('div');bar.id='tools';const info=document.createElement('div');info.id='info';info.setAttribute('aria-live','polite');
+f.prepend(bar,info);
+const fire=()=>f.dispatchEvent(new Event('input',{bubbles:true}));
+/* draft */
+const save=()=>{const d=[...f.elements].filter(e=>e.type!=='file'&&e.id!=='utr-number'&&(e.name||e.id)).map(e=>[e.name||e.id,e.value,e.checked]);try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+const load=()=>{try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(([k,v,c])=>[...f.elements].filter(e=>(e.name||e.id)===k).forEach(e=>{if(e.type==='checkbox'||e.type==='radio'){if(e.value===v)e.checked=c}else if(e.type!=='file')e.value=v}))}catch(e){}refresh()};
+const clearDraft=()=>{try{localStorage.removeItem(KEY)}catch(e){}};
+function refresh(){
+ const c=f.querySelectorAll('[name=course]:checked').length;let age='';
+ const y=+$('dob-year').value,m=+$('dob-month').value,d=+$('dob-day').value;
+ if(y&&m&&d){const t=new Date();let a=t.getFullYear()-y;if(t.getMonth()+1<m||(t.getMonth()+1===m&&t.getDate()<d))a--;age=` | Umar: ${a} saal`}
+ info.textContent=`Courses: ${c}${age} | ${navigator.onLine?'Online':'Offline: internet check karein'}`;
+}
+f.addEventListener('input',()=>{refresh();save()});f.addEventListener('change',()=>{refresh();save()});
+addEventListener('online',refresh);addEventListener('offline',refresh);
+let size=100;const zoom=n=>{size=Math.min(130,Math.max(85,size+n));f.style.zoom=size+'%'};
+btn(bar,'Dark mode',()=>document.body.classList.toggle('dark'));
+btn(bar,'A+',()=>zoom(5));btn(bar,'A−',()=>zoom(-5));
+btn(bar,'Draft wapas laayein',load);
+btn(bar,'Form saaf karein',()=>{clearDraft();location.reload()});
+btn(bar,'Print',()=>print());
+btn(bar,'Share',async()=>{try{if(navigator.share)await navigator.share({title:document.title,url:location.href});else{await navigator.clipboard.writeText(location.href);alert('Link copy ho gaya')}}catch(e){}});
+btn(bar,'WhatsApp help',()=>open('https://wa.me/919129191898'));
+btn(bar,'Call karein',()=>location.href='tel:+919129191898');
+btn(bar,'Photo hatayein',()=>{$('profile-picture').value='';$('display-profile').src='SNT.jpg';window.sntNoCam=true;fire()});
+btn(bar,'Upar jaayein',()=>scrollTo({top:0,behavior:'smooth'}));
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR)['name','fatherName','address'].forEach((n,i)=>btn(q(n).parentNode,'Bolkar bharein',()=>{const r=new SR();r.lang='en-IN';r.onresult=e=>{q(n).value=e.results[0][0].transcript;fire()};r.start()}));
+q('name').addEventListener('blur',e=>e.target.value=e.target.value.toUpperCase());
+/* signature pad */
+const sg=document.createElement('div');sg.className='form-group';sg.innerHTML='<label>Ungli se sign karein</label><canvas id="sig" width="600" height="160"></canvas>';
+q('signature').closest('.row').before(sg);const cv=$('sig'),x=cv.getContext('2d');let down=false,signed=false;x.lineWidth=3;x.lineCap='round';
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.onpointerdown=e=>{down=true;x.beginPath();x.moveTo(...pos(e))};cv.onpointermove=e=>{if(down){x.lineTo(...pos(e));x.stroke();signed=true}};cv.onpointerup=cv.onpointerleave=()=>down=false;
+btn(sg,'Sign mitayein',()=>{x.clearRect(0,0,600,160);signed=false});
+/* payment helpers */
+const pay=$('qr-container');const ph=document.createElement('div');ph.className='acts';pay.after(ph);
+btn(ph,'UPI app se pay karein',()=>location.href='upi://pay?pa=9580807075@ybl&pn=Sandip%20kumar&am=100&cu=INR');
+btn(ph,'UPI ID copy karein',()=>navigator.clipboard.writeText('9580807075@ybl').then(()=>alert('UPI ID copy ho gayi')));
+window.sntValidate=()=>{
+ const bad=m=>(alert(m),false);
+ if(!/^[6-9]\d{9}$/.test($('phone').value.trim()))return bad('Sahi 10 ankon ka mobile number bharein');
+ if(!f.querySelector('[name=course]:checked'))return bad('Kam se kam ek course chunein');
+ if(q('email').value&&!q('email').checkValidity())return bad('Sahi email bharein');
+ return true;
+};
+const img=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+window.sntCompress=async file=>{
+ if(!file)return'';const u=URL.createObjectURL(file),i=await img(u);URL.revokeObjectURL(u);if(!i)return'';
+ const s=Math.min(i.width,i.height),c=document.createElement('canvas');c.width=c.height=400;
+ c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,400,400);return c.toDataURL('image/jpeg',.8);
+};
+window.sntSuccess=async d=>{
+ const rows=[['ID',d.studentId],['Naam',d.name],['Pita',d.fatherName],['DOB',d.dob],['Gender',d.gender],['Mobile',d.mobile],['Email',d.email],['Pata',d.address],['Course',d.courses.join(', ')],['Batch',d.batches.join(', ')||'N/A'],['Qualification',d.lastQualification+' ('+d.passingYear+')'],['Date',d.admissionDate],['UTR',d.utrNumber],['Payment','Verification pending']];
+ const c=document.createElement('canvas');c.width=800;c.height=1150;const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,800,1150);g.fillStyle='#8B1A1A';g.fillRect(0,0,800,110);
+ g.fillStyle='#fff';g.textAlign='center';g.font='bold 36px sans-serif';g.fillText('SNT Computer Institute',400,55);g.font='22px sans-serif';g.fillText('Rudauli Ayodhya | Admission Slip',400,92);
+ const ph2=await img(d.profilePicture);if(ph2)g.drawImage(ph2,290,130,220,220);else{g.strokeStyle='#999';g.strokeRect(290,130,220,220);g.fillStyle='#666';g.fillText('Photo nahi',400,247)}
+ g.textAlign='left';let y=400;
+ rows.forEach(([k,v])=>{g.fillStyle='#64748b';g.font='bold 22px sans-serif';g.fillText(k,40,y);g.fillStyle='#111';g.font='22px sans-serif';
+  let line='';String(v).split(' ').forEach(w=>{if(line&&g.measureText(line+w).width>500){g.fillText(line,240,y);y+=28;line=''}line+=w+' '});g.fillText(line,240,y,520);y+=42});
+ if(signed)g.drawImage(cv,480,1040,280,75);g.fillStyle='#64748b';g.font='18px sans-serif';g.fillText('Student signature',540,1135);
+ const url=c.toDataURL('image/png'),file=d.studentId+'.png';
+ const dl=()=>{const a=document.createElement('a');a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove()};
+ const body='SNT Computer Institute\n\n'+rows.map(r=>r.join(': ')).join('\n'),sub='Admission ID '+d.studentId;
+ const to=d.email!=='N/A'?d.email:INST,e=encodeURIComponent;
+ $('did').textContent=d.studentId;$('card').src=url;$('payment-overlay').style.display='none';
+ const a=$('acts');a.innerHTML='';
+ btn(a,'Gmail par bhejein',()=>open(`https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${to===INST?'':e(INST)}&su=${e(sub)}&body=${e(body)}`,'_blank'));
+ btn(a,'Mail app',()=>location.href=`mailto:${to}?cc=${to===INST?'':INST}&subject=${e(sub)}&body=${e(body)}`);
+ btn(a,'Image download',dl);
+ btn(a,'WhatsApp',()=>open('https://wa.me/919129191898?text='+e(body)));
+ btn(a,'ID copy',()=>navigator.clipboard.writeText(d.studentId).then(()=>alert('ID copy ho gayi')));
+ btn(a,'Naya form',()=>location.reload());
+ $('done').style.display='block';clearDraft();dl();
+};
+addEventListener('load',refresh);
+})();
+</script>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);</script>
 </body>
 </html>
