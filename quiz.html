@@ -1,145 +1,122 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNT CBT Exam | Official Portal</title>
 <script src="firebase-config.js"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SNT CBT Exam | Official Portal</title>
-    
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
-
-    <style>
-        :root { --snt-blue: #1b365d; --snt-orange: #f39200; --green: #16a34a; --red: #dc2626; --light-gray: #f3f4f6; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background: #e5e7eb; user-select: none; }
-        
-        #login-screen, #profile-wait-screen, #limit-selection-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background: white; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .login-card, .limit-card { background: white; width: 380px; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 5px solid var(--snt-blue); text-align: center; }
-        
-        #exam-header { background: white; padding: 10px 25px; display: none; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--snt-blue); }
-        .main-layout { display: none; height: calc(100vh - 60px); }
-        .exam-area { flex: 1; padding: 30px; background: white; overflow-y: auto; }
-        .sidebar { width: 280px; background: #f8f9fa; border-left: 1px solid #ddd; padding: 15px; }
-
-        .options-list { list-style: none; padding: 0; }
-        .options-list li { padding: 15px; background: #f1f5f9; margin-bottom: 10px; border-radius: 8px; cursor: pointer; border: 1px solid #ddd; transition: 0.3s; }
-        .options-list li:hover { background: #e2e8f0; }
-        .options-list li.selected { background: var(--snt-blue); color: white; border-color: var(--snt-blue); }
-
-        .palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 15px; }
-        .pal-btn { height: 35px; border: 1px solid #ccc; background: white; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; border-radius: 4px; }
-        .pal-btn.ans { background: var(--green) !important; color: white; border-color: var(--green); }
-        .pal-btn.visited { background: var(--red) !important; color: white; border-color: var(--red); }
-        
-        .btn-action { width: 100%; padding: 12px; background: var(--snt-blue); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; }
-        .btn-action:hover { opacity: 0.9; }
-        #summary-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:10000; display:none; flex-direction:column; align-items:center; color: white; overflow-y: auto; padding: 20px; }
-
-        .limit-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-        .q-limit-btn { padding: 15px; border: 2px solid var(--snt-blue); border-radius: 10px; cursor: pointer; font-weight: bold; background: white; color: var(--snt-blue); transition: 0.2s; }
-        .q-limit-btn:hover, .q-limit-btn.active { background: var(--snt-blue); color: white; }
-
-        .report-card { background: white; color: #333; width: 90%; max-width: 700px; padding: 20px; border-radius: 12px; margin-top: 20px; text-align: left; }
-        .q-report-item { border-bottom: 1px solid #eee; padding: 10px 0; }
-        .status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-bottom: 5px; }
-        .tag-correct { background: #dcfce7; color: #166534; }
-        .tag-wrong { background: #fee2e2; color: #991b1b; }
-        .tag-skipped { background: #f3f4f6; color: #374151; }
-    </style>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#eef2f9;color:#14213d;user-select:none}
+.screen{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:linear-gradient(135deg,#0f1f45,#1b365d 55%,#f39200)}
+.box{width:100%;max-width:390px;background:#fff;border-radius:22px;padding:28px 22px;text-align:center;box-shadow:0 20px 50px #0006}
+input{width:100%;padding:13px;margin:7px 0;border:2px solid #e2e8f0;border-radius:12px;font-size:15px}
+button{font:600 14px 'Segoe UI',sans-serif;border:0;border-radius:11px;padding:12px 16px;cursor:pointer;background:#e2e8f0;color:#14213d}
+.pri{background:#1b365d;color:#fff}.red{background:#dc2626;color:#fff}.pur{background:#7c3aed;color:#fff}
+.wide{width:100%;margin-top:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.active{background:#f39200;color:#fff}
+header{display:none;position:sticky;top:0;z-index:5;background:#1b365d;color:#fff;padding:10px 14px;justify-content:space-between;align-items:center;gap:8px}
+#timer{background:#fff;color:#1b365d;padding:5px 12px;border-radius:20px;font-weight:700}
+#timer.low{background:#dc2626;color:#fff}
+#exam{display:none;max-width:1100px;margin:auto;padding:12px;gap:12px;align-items:flex-start}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 4px 18px #1b365d14}
+.qa{flex:1;min-width:0}
+aside{width:270px;text-align:center}
+#opts div{padding:14px;margin:9px 0;border:2px solid #e2e8f0;border-radius:12px;cursor:pointer}
+#opts div.sel{border-color:#1b365d;background:#dbeafe;font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.nav button{flex:1}
+#pal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0;max-height:46vh;overflow:auto}
+#pal button{padding:8px 0}
+#pal .vis{background:#dc2626;color:#fff}#pal .ans{background:#16a34a;color:#fff}#pal .rev{background:#7c3aed;color:#fff}
+#pal .cur{outline:3px solid #f39200;outline-offset:-3px}
+#menu{display:none}
+#over{display:none;position:fixed;inset:0;z-index:60;background:#0f1f45f2;overflow:auto;padding:20px 12px}
+#over .card{max-width:700px;margin:0 auto 12px;text-align:center}
+.item{text-align:left;border-bottom:1px solid #eee;padding:10px 0;font-size:14px}
+@media(max-width:760px){#exam{display:block}aside{display:none;width:auto;margin-bottom:12px}aside.open{display:block}#menu{display:block}}
+</style>
 </head>
 <body oncontextmenu="return false;">
 
-<div id="login-screen">
-    <img src="https://harshitkaushal9129-bit.github.io/snt-institute/SNT.jpg" width="80" style="border-radius: 50%; margin-bottom: 10px;">
-    <div class="login-card">
-        <h2 style="color:var(--snt-blue);">Student Login</h2>
-        <input type="text" id="l-roll" style="width:100%; padding:10px; box-sizing:border-box; margin: 10px 0;" placeholder="Enter Student ID (SNT...)" oninput="checkIdentity()">
-        <p id="crack-status" style="font-size:12px; font-weight:bold;"></p>
-        <input type="password" id="l-pass" style="width:100%; padding:10px; box-sizing:border-box; margin: 10px 0;" placeholder="Password" readonly>
-        <button class="btn-action" onclick="goToLimitSelection()">NEXT</button>
-    </div>
+<div id="login-screen" class="screen">
+  <div class="box">
+    <img src="https://harshitkaushal9129-bit.github.io/snt-institute/SNT.jpg" width="80" style="border-radius:50%">
+    <h2>Student Login</h2>
+    <input id="l-roll" placeholder="Enter Student ID (SNT...)" oninput="checkIdentity()">
+    <p id="crack-status" style="font-size:12px;font-weight:bold"></p>
+    <input type="password" id="l-pass" placeholder="Password" readonly>
+    <button class="pri wide" onclick="goToLimitSelection()">NEXT</button>
+  </div>
 </div>
 
-<div id="limit-selection-screen" style="display:none;">
-    <div class="limit-card">
-        <h2 style="color:var(--snt-blue);">Exam Configuration</h2>
-        <p>Select number of questions for your MCQ:</p>
-        <div class="limit-btn-grid">
-            <div class="q-limit-btn" onclick="selectLimit(25, this)">25 Qns</div>
-            <div class="q-limit-btn" onclick="selectLimit(50, this)">50 Qns</div>
-            <div class="q-limit-btn" onclick="selectLimit(75, this)">75 Qns</div>
-            <div class="q-limit-btn" onclick="selectLimit(100, this)">100 Qns</div>
-        </div>
-        <button class="btn-action" style="margin-top:25px;" onclick="startVerification()">START EXAM</button>
-    </div>
+<div id="limit-screen" class="screen" style="display:none">
+  <div class="box">
+    <h2>Exam Configuration</h2>
+    <p>कितने सवाल चाहिए?</p>
+    <div class="grid2" id="limits"></div>
+    <button class="pri wide" id="start" onclick="startVerification()">START EXAM</button>
+    <p style="font-size:12px">दूसरे tab पर 3 बार जाने से exam अपने आप submit होगा।</p>
+  </div>
 </div>
 
-<div id="profile-wait-screen" style="display:none;">
-    <img id="u-img" src="" width="120" height="120" style="border-radius:50%; border:4px solid var(--snt-blue); object-fit:cover;">
-    <h2 id="u-name"></h2>
-    <p id="u-course"></p>
-    <p>Exam starting in <span id="timer-sec">10</span>s...</p>
-</div>
-
-<header id="exam-header">
-    <b>SNT ONLINE EXAM 2026</b>
-    <div style="color:var(--red); font-weight:bold;">Time Left: <span id="timer-display">90:00</span></div>
+<header id="head">
+  <b>SNT ONLINE EXAM 2026</b>
+  <span id="timer"></span>
+  <button id="menu" onclick="side.classList.toggle('open')">☰</button>
 </header>
 
-<div class="main-layout" id="exam-panel">
-    <div class="exam-area">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-             <h3 id="q-num"></h3>
-             <span id="q-nav-info" style="font-size:14px; color:#666;"></span>
-        </div>
-        <p id="q-text-en" style="font-weight:bold; font-size:1.2rem;"></p>
-        <p id="q-text-hi" style="font-style:italic; color:#555;"></p>
-        <ul class="options-list" id="opt-container"></ul>
-        <div style="display:flex; gap:10px; margin-top:20px;">
-            <button onclick="prevQ()" style="padding:10px 20px; cursor:pointer; border-radius:8px; border:1px solid #ccc;">Previous</button>
-            <button onclick="nextQ()" class="btn-action" style="width:150px; margin-top:0;">Save & Next</button>
-        </div>
+<main id="exam">
+  <aside class="card" id="side">
+    <img id="side-img" width="70" height="80" style="object-fit:cover;border-radius:10px">
+    <p><b id="side-name"></b></p>
+    <div id="pal"></div>
+    <small>🟩 Answered 🟥 छोड़ा 🟪 Review</small>
+    <button class="red wide" onclick="showSummary()">SUBMIT EXAM</button>
+  </aside>
+  <section class="card qa">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+      <b id="q-num"></b><button onclick="toggleLang()" id="lang">EN + हिं</button>
     </div>
-    <div class="sidebar">
-        <div style="text-align:center;">
-            <img id="side-img" src="" width="80" height="90" style="border:1px solid #ccc; object-fit:cover; border-radius: 4px;">
-            <p id="side-name" style="font-weight:bold; margin-top:5px;"></p>
-        </div>
-        <div class="palette-grid" id="palette"></div>
-        <button class="btn-action" style="background:var(--red); margin-top:20px;" onclick="showSummary()">SUBMIT EXAM</button>
+    <p id="q-en" style="font-weight:700;font-size:1.1rem"></p>
+    <p id="q-hi" style="color:#475569"></p>
+    <div id="opts"></div>
+    <div class="nav">
+      <button onclick="loadQuestion(cur-1)">◀ Previous</button>
+      <button onclick="clearAns()">Clear</button>
+      <button class="pur" onclick="markReview()">🔖 Review</button>
+      <button class="pri" onclick="loadQuestion(cur+1)">Save & Next ▶</button>
     </div>
-</div>
+  </section>
+</main>
 
-<div id="summary-overlay">
-    <div id="summary-content" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
-</div>
+<div id="over"></div>
 
 <script>
-// Firebase Config
-// config: firebase-config.js
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
-
-let currentStudent = null, allQuestions = {}, examQuestions = [], userAnswers = [], visited = [], currentIndex = 0, timeRemaining = 5400, questionLimit = 25;
-
-function shuffleArray(array) {
-    for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]];
-    }
-    return array;
-}
+const ONE_PER_DAY = true, PASS = 40, SEC_PER_Q = 54;
+const $ = id => document.getElementById(id);
+const side = $('side');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const today = () => new Date().toLocaleDateString('en-CA');
+let currentStudent = null, allQuestions = {}, S = null, cur = 0, questionLimit = 25, clock = null, lang = 0;
+const saveKey = () => 'snt_exam_' + currentStudent.studentId;
+const save = () => { try { localStorage.setItem(saveKey(), JSON.stringify(S)); } catch (e) {} };
 
 async function loadJSON() {
     try {
         const res = await fetch('https://harshitkaushal9129-bit.github.io/snt-institute/questions.json');
-        const data = await res.json();
-        allQuestions = data; 
-    } catch(e) { console.error("JSON Error", e); }
+        allQuestions = await res.json();
+    } catch (e) { console.error("JSON Error", e); }
 }
 loadJSON();
 
+// Login function: पहले जैसा
 function checkIdentity() {
     const id = document.getElementById('l-roll').value.trim().toUpperCase();
     if(id.length < 3) return;
@@ -159,167 +136,190 @@ function checkIdentity() {
 }
 
 function goToLimitSelection() {
-    if(!currentStudent) return alert("Valid Student ID required.");
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('limit-selection-screen').style.display = 'flex';
+    if (!currentStudent) return alert("Valid Student ID required.");
+    $('login-screen').style.display = 'none';
+    try { S = JSON.parse(localStorage.getItem(saveKey())); } catch (e) { S = null; }
+    if (S) return launchExam();
+    $('limit-screen').style.display = 'flex';
 }
 
-function selectLimit(num, el) {
-    questionLimit = num;
-    document.querySelectorAll('.q-limit-btn').forEach(b => b.classList.remove('active'));
-    el.classList.add('active');
+[25, 50, 75, 100].forEach(n => {
+    const b = document.createElement('button');
+    b.textContent = `${n} Qns • ${Math.round(n * SEC_PER_Q / 60)} min`;
+    if (n === 25) b.className = 'active';
+    b.onclick = () => {
+        questionLimit = n;
+        [...$('limits').children].forEach(x => x.className = x === b ? 'active' : '');
+    };
+    $('limits').append(b);
+});
+
+function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// combo course: हर subject से बारी-बारी सवाल
+function pickQuestions() {
+    let subs = [...new Set(currentStudent.courses || [])].filter(c => allQuestions[c]?.length);
+    if (!subs.length) subs = ['Default'];
+    const pools = subs.map(c => shuffle((allQuestions[c] || []).map(q => ({ ...q, sub: c }))));
+    const out = [];
+    while (out.length < questionLimit && pools.some(p => p.length))
+        for (const p of pools) if (p.length && out.length < questionLimit) out.push(p.pop());
+    return shuffle(out);
 }
 
 async function startVerification() {
-    if(Object.keys(allQuestions).length === 0) await loadJSON();
-
-    let collected = [];
-    const courses = currentStudent.courses || [];
-    courses.forEach(c => { if(allQuestions[c]) collected = [...collected, ...allQuestions[c]]; });
-    if(collected.length === 0) collected = allQuestions["Default"] || [];
-    
-    examQuestions = shuffleArray([...collected]).slice(0, questionLimit);
-
-    document.getElementById('limit-selection-screen').style.display = 'none';
-    document.getElementById('profile-wait-screen').style.display = 'flex';
-    document.getElementById('u-img').src = currentStudent.profilePicture || "";
-    document.getElementById('u-name').innerText = currentStudent.name;
-    document.getElementById('u-course').innerText = courses.join(", ");
-
-    let sec = 10;
-    let t = setInterval(() => {
-        sec--;
-        document.getElementById('timer-sec').innerText = sec;
-        if(sec <= 0) { clearInterval(t); launchExam(); }
-    }, 1000);
+    $('start').disabled = true;
+    try {
+        if (!Object.keys(allQuestions).length) await loadJSON();
+        if (ONE_PER_DAY) {
+            const snap = await db.ref('exam_results').orderByChild('studentId').equalTo(currentStudent.studentId).once('value');
+            if (Object.values(snap.val() || {}).some(r => r.day === today())) return alert('आप आज का exam दे चुके हैं।');
+        }
+        const qs = pickQuestions();
+        if (!qs.length) return alert('सवाल load नहीं हुए, internet जाँचें।');
+        S = { key: db.ref('exam_results').push().key, qs, ans: qs.map(() => null), seen: qs.map(() => false),
+              rev: qs.map(() => false), warn: 0, done: false, end: Date.now() + qs.length * SEC_PER_Q * 1000 };
+        save();
+        launchExam();
+    } catch (e) {
+        alert('Error: ' + e.message);
+    } finally {
+        $('start').disabled = false;
+    }
 }
 
 function launchExam() {
-    document.getElementById('profile-wait-screen').style.display = 'none';
-    document.getElementById('exam-header').style.display = 'flex';
-    document.getElementById('exam-panel').style.display = 'flex';
-    document.getElementById('side-img').src = currentStudent.profilePicture || "";
-    document.getElementById('side-name').innerText = currentStudent.name;
-
-    userAnswers = new Array(examQuestions.length).fill(null);
-    visited = new Array(examQuestions.length).fill(false);
-    renderPalette();
+    $('limit-screen').style.display = 'none';
+    $('head').style.display = $('exam').style.display = 'flex';
+    if (matchMedia('(max-width:760px)').matches) $('exam').style.display = 'block';
+    $('side-img').src = currentStudent.profilePicture || '';
+    $('side-name').textContent = currentStudent.name;
+    $('pal').textContent = '';
+    S.qs.forEach((_, i) => {
+        const b = document.createElement('button');
+        b.textContent = i + 1;
+        b.onclick = () => { side.classList.remove('open'); loadQuestion(i); };
+        $('pal').append(b);
+    });
     loadQuestion(0);
-    startTimer();
+    if (S.done) return finalize();
+    clock = setInterval(tick, 1000);
+    tick();
 }
 
-function renderPalette() {
-    const pal = document.getElementById('palette');
-    pal.innerHTML = "";
-    examQuestions.forEach((_, i) => {
-        const b = document.createElement('div');
-        b.className = "pal-btn";
-        b.id = "pal-" + i;
-        b.innerText = i + 1;
-        b.onclick = () => loadQuestion(i);
-        pal.appendChild(b);
+function tick() {
+    const left = Math.max(0, Math.round((S.end - Date.now()) / 1000));
+    $('timer').textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('timer').classList.toggle('low', left <= 120);
+    if (!left) finalize();
+}
+
+function loadQuestion(i) {
+    if (i < 0 || i >= S.qs.length) return;
+    cur = i;
+    S.seen[i] = true;
+    const q = S.qs[i];
+    $('q-num').textContent = `Question ${i + 1} / ${S.qs.length} • ${q.sub}`;
+    $('q-en').textContent = lang === 2 ? '' : q.qe;
+    $('q-hi').textContent = lang === 1 ? '' : q.qh || q.qe;
+    $('opts').textContent = '';
+    q.ae.forEach((opt, n) => {
+        const d = document.createElement('div');
+        d.textContent = lang === 2 && q.ah ? q.ah[n] : opt;
+        if (S.ans[i] === n) d.className = 'sel';
+        d.onclick = () => { S.ans[i] = n; loadQuestion(i); };
+        $('opts').append(d);
     });
-}
-
-function loadQuestion(idx) {
-    currentIndex = idx;
-    visited[idx] = true;
-    const q = examQuestions[idx];
-    document.getElementById('q-num').innerText = "Question " + (idx + 1);
-    document.getElementById('q-nav-info').innerText = `${idx + 1} of ${examQuestions.length}`;
-    document.getElementById('q-text-en').innerText = q.qe;
-    document.getElementById('q-text-hi').innerText = q.qh;
-    
-    const cont = document.getElementById('opt-container');
-    cont.innerHTML = "";
-    q.ae.forEach((opt, i) => {
-        const li = document.createElement('li');
-        li.innerText = opt;
-        if(userAnswers[idx] === i) li.className = "selected";
-        li.onclick = () => { userAnswers[idx] = i; updatePalette(); loadQuestion(idx); };
-        cont.appendChild(li);
+    [...$('pal').children].forEach((b, n) => {
+        b.className = S.rev[n] ? 'rev' : S.ans[n] !== null ? 'ans' : S.seen[n] ? 'vis' : '';
+        if (n === i) b.classList.add('cur');
     });
-    updatePalette();
+    save();
+}
+function clearAns() { S.ans[cur] = null; loadQuestion(cur); }
+function markReview() { S.rev[cur] = !S.rev[cur]; loadQuestion(cur); }
+function toggleLang() {
+    lang = (lang + 1) % 3;
+    $('lang').textContent = ['EN + हिं', 'English', 'हिंदी'][lang];
+    loadQuestion(cur);
 }
 
-function updatePalette() {
-    examQuestions.forEach((_, i) => {
-        const b = document.getElementById('pal-' + i);
-        if(!b) return;
-        b.className = "pal-btn";
-        if(userAnswers[i] !== null) b.classList.add('ans');
-        else if(visited[i]) b.classList.add('visited');
-    });
-}
-
-function nextQ() { if(currentIndex < examQuestions.length-1) loadQuestion(currentIndex+1); }
-function prevQ() { if(currentIndex > 0) loadQuestion(currentIndex-1); }
-
-function startTimer() {
-    const timer = setInterval(() => {
-        timeRemaining--;
-        let m = Math.floor(timeRemaining/60), s = timeRemaining%60;
-        document.getElementById('timer-display').innerText = `${m}:${s < 10 ? '0'+s : s}`;
-        if(timeRemaining <= 0) { clearInterval(timer); finalize(); }
-    }, 1000);
-}
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !S || S.done) return;
+    S.warn++;
+    save();
+    if (S.warn >= 3) finalize();
+    else alert(`⚠️ Warning ${S.warn}/3: exam से बाहर न जाएँ।`);
+});
 
 function showSummary() {
-    document.getElementById('summary-overlay').style.display = 'flex';
-    document.getElementById('summary-content').innerHTML = `
-        <div style="background:white; color:#333; padding:30px; border-radius:15px; text-align:center;">
-            <h2>Submit Exam?</h2>
-            <p>Attempted: <b>${userAnswers.filter(x => x!==null).length}</b> / ${examQuestions.length}</p>
-            <div style="display:flex; gap:10px; justify-content:center; margin-top:20px;">
-                <button class="btn-action" style="background:#666;" onclick="document.getElementById('summary-overlay').style.display='none'">CANCEL</button>
-                <button class="btn-action" onclick="finalize()">FINISH</button>
-            </div>
-        </div>
-    `;
+    const a = S.ans.filter(x => x !== null).length;
+    $('over').innerHTML = `<div class="card"><h2>Submit Exam?</h2>
+        <p>Answered: <b>${a}</b> • बाकी: <b>${S.qs.length - a}</b> • Review: <b>${S.rev.filter(Boolean).length}</b></p>
+        <button onclick="$('over').style.display='none'">CANCEL</button> <button class="pri" onclick="finalize()">FINISH</button></div>`;
+    $('over').style.display = 'block';
 }
 
+let finished = false;
 function finalize() {
-    confetti();
-    let score = 0;
-    let reportHTML = `<div class="report-card"><h3>Result Summary:</h3>`;
-
-    examQuestions.forEach((q, i) => {
-        const isCorrect = userAnswers[i] === q.c;
-        if(isCorrect) score++;
-        const statusClass = userAnswers[i] === null ? 'tag-skipped' : (isCorrect ? 'tag-correct' : 'tag-wrong');
-        const statusText = userAnswers[i] === null ? 'SKIPPED' : (isCorrect ? 'CORRECT' : 'WRONG');
-
-        reportHTML += `
-            <div class="q-report-item">
-                <span class="status-tag ${statusClass}">${statusText}</span><br>
-                <b>Q${i+1}: ${q.qe}</b><br>
-                <small style="color:green;">Correct: ${q.ae[q.c]}</small><br>
-                ${!isCorrect && userAnswers[i] !== null ? `<small style="color:red;">Yours: ${q.ae[userAnswers[i]]}</small>` : ''}
-            </div>
-        `;
+    if (finished) return;
+    finished = true;
+    clearInterval(clock);
+    S.done = true;
+    save();
+    let score = 0, report = '';
+    const subs = {};
+    S.qs.forEach((q, i) => {
+        const a = S.ans[i], ok = a === q.c;
+        subs[q.sub] ??= [0, 0];
+        subs[q.sub][1]++;
+        if (ok) { score++; subs[q.sub][0]++; }
+        report += `<div class="item">${a === null ? '⚪' : ok ? '✅' : '❌'} <b>Q${i + 1}: ${esc(q.qe)}</b><br>
+            Correct: ${esc(q.ae[q.c])}${!ok && a !== null ? '<br>Yours: ' + esc(q.ae[a]) : ''}</div>`;
     });
-    reportHTML += `</div>`;
+    const pct = Math.round(score * 100 / S.qs.length), pass = pct >= PASS;
+    const grade = pct >= 85 ? 'A+' : pct >= 70 ? 'A' : pct >= 55 ? 'B' : pass ? 'C' : 'F';
+    $('over').innerHTML = `<div class="card"><h1>${pass ? '🎉 PASS' : 'FAIL'}</h1>
+        <h2>${score} / ${S.qs.length} (${pct}%) • Grade ${grade}</h2>
+        ${Object.entries(subs).map(([k, v]) => `<p>${esc(k)}: <b>${v[0]}/${v[1]}</b></p>`).join('')}
+        <p id="saved">Result save हो रहा है...</p>
+        ${pass ? '<button class="pur" id="cert">🏆 Certificate</button> ' : ''}
+        <button class="pri" onclick="location.href='https://harshitkaushal9129-bit.github.io/Dashboard-of-snt/'">VIEW ON PORTAL</button></div>
+        <div class="card">${report}</div>`;
+    $('over').style.display = 'block';
+    if (pass) { window.confetti?.(); $('cert').onclick = () => certificate(pct, grade); }
 
-    // Save result to Firebase for History page
-    const resultData = {
-        studentId: currentStudent.studentId,
-        studentName: currentStudent.name,
-        score: score,
-        totalQuestions: examQuestions.length,
-        date: new Date().toLocaleString('en-IN'),
-        courseName: currentStudent.courses ? currentStudent.courses.join(", ") : "General MCQ"
-    };
-
-    db.ref('exam_results').push(resultData);
+    db.ref('exam_results/' + S.key).set({
+        studentId: currentStudent.studentId, studentName: currentStudent.name, score,
+        totalQuestions: S.qs.length, date: new Date().toLocaleString('en-IN'), day: today(),
+        courseName: (currentStudent.courses || []).join(', ') || 'General MCQ'
+    }).then(() => {
+        localStorage.removeItem(saveKey());
+        $('saved').textContent = '✅ Result save हो गया';
+    }).catch(e => $('saved').textContent = '❌ Save नहीं हुआ: ' + e.message);
     localStorage.setItem('snt_student_id', currentStudent.studentId);
+}
 
-    document.getElementById('summary-content').innerHTML = `
-        <h1 style="margin-top:40px;">Completed!</h1>
-        <h2 style="color:var(--snt-orange);">Score: ${score} / ${examQuestions.length}</h2>
-        <button class="btn-action" style="width:280px;" onclick="window.location.href='https://harshitkaushal9129-bit.github.io/Dashboard-of-snt/'">VIEW ON PORTAL</button>
-        ${reportHTML}
-        <br><br>
-    `;
+function certificate(pct, grade) {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = 1200; c.height = 850;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 850);
+    x.strokeStyle = '#f39200'; x.lineWidth = 18; x.strokeRect(30, 30, 1140, 790);
+    x.fillStyle = '#1b365d'; x.textAlign = 'center';
+    [['SNT COMPUTER INSTITUTE', 'bold 56px serif', 170], ['Certificate of Practice Exam', '38px serif', 260],
+     [currentStudent.name, 'bold 64px serif', 400], [(currentStudent.courses || []).join(' + '), '34px serif', 480],
+     [`Score: ${pct}%  •  Grade: ${grade}`, 'bold 40px serif', 580], [new Date().toLocaleDateString('en-IN'), '28px serif', 720]]
+    .forEach(([t, f, y]) => { x.font = f; x.fillText(t, 600, y, 1050); });
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = 'SNT_certificate.png';
+    a.click();
 }
 </script>
 </body>
