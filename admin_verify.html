@@ -8,58 +8,145 @@
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
 <style>
-body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;max-width:600px;margin:auto;padding:12px}
-h2{color:#1e3a8a}
-.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;white-space:pre-line}
-button,select{padding:10px 14px;border-radius:6px;border:1px solid #ccc;margin:8px 8px 0 0}
-.ok{background:#2e7d32;color:#fff;border:0}.no{background:#c62828;color:#fff;border:0}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;margin:0;padding:14px;min-height:100vh;color:#f1f5f9;background:linear-gradient(135deg,#0f172a,#312e81,#831843,#0f172a);background-size:400% 400%;animation:bg 18s ease infinite}
+@keyframes bg{50%{background-position:100% 50%}}
+main{max-width:720px;margin:auto}
+h2{font-size:24px;background:linear-gradient(90deg,#fbbf24,#f472b6,#60a5fa);-webkit-background-clip:text;color:transparent}
+.glass,.card{background:#ffffff14;border:1px solid #ffffff26;backdrop-filter:blur(12px);border-radius:16px;padding:14px}
+.stats,.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stats div{text-align:center;font-size:12px}
+.stats b{display:block;font-size:20px;color:#fbbf24}
+input,button{font:inherit;border:0;border-radius:10px;padding:11px 14px}
+input{width:100%;margin-bottom:10px;background:#fff;color:#111}
+button{cursor:pointer;background:#ffffff1f;color:#fff;font-weight:600;transition:.2s}
+button:hover{transform:translateY(-2px);filter:brightness(1.2)}
+button:disabled{opacity:.5;cursor:wait}
+.tabs .on{background:linear-gradient(90deg,#f59e0b,#db2777)}
+.card{margin-bottom:10px;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.amt{font-size:22px;font-weight:800;color:#4ade80}
+.utr{font-family:monospace;font-size:16px;letter-spacing:1px}
+.muted{color:#cbd5e1;font-size:13px;margin:4px 0}
+.warn{background:#f59e0b;color:#111;border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1}
+.ok{background:#16a34a}.no{background:#dc2626}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:30px;font-weight:600;opacity:0;pointer-events:none;transition:.3s}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<h2>Exam fee verification</h2>
-<select id="filter" onchange="draw()"><option>Pending</option><option>Approved</option><option>Rejected</option></select>
-<p>Approve करने से पहले UTR और रकम अपने bank / UPI statement से मिलाएँ।</p>
+<main>
+<h2>⚡ SNT Fee Verification</h2>
+<div class="stats glass">
+    <div>Pending<b id="n-Pending">0</b></div>
+    <div>Approved<b id="n-Approved">0</b></div>
+    <div>Approved रकम<b id="total">₹0</b></div>
+</div>
+<div class="tabs" id="tabs"></div>
+<input id="search" placeholder="🔍 नाम, ID या UTR खोजें">
+<p class="muted">Approve करने से पहले UTR और रकम अपने bank / UPI statement से मिलाएँ।</p>
 <div id="list">Loading...</div>
+</main>
+<div id="toast"></div>
 <script>
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
-let rows = {};
-db.ref('theoryRegistrations').on('value', s => { rows = s.val() || {}; draw(); });
+const $ = id => document.getElementById(id);
+let rows = {}, want = 'Pending';
+const statusOf = r => r.payStatus || 'Pending';
 
-function draw() {
-    const want = document.getElementById('filter').value, list = document.getElementById('list');
-    list.textContent = '';
-    for (const [key, r] of Object.entries(rows).reverse()) {
-        if (r.payStatus !== want) continue;
-        const d = document.createElement('div');
-        d.className = 'card';
-        d.textContent = `${r.name} (${r.studentId})\n${r.module}\n₹${r.amount}  UTR: ${r.utr}\n${r.timestamp}\n`;
-        if (want === 'Pending') for (const [label, status, cls] of [['Approve','Approved','ok'], ['Reject','Rejected','no']]) {
-            const b = document.createElement('button');
-            b.textContent = label; b.className = cls;
-            b.onclick = () => decide(key, status);
-            d.append(b);
-        }
-        list.append(d);
-    }
-    if (!list.children.length) list.textContent = 'कोई record नहीं।';
+function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => $('toast').classList.remove('show'), 2500);
 }
 
-async function decide(key, status) {
-    if (!confirm(status + ' करें?')) return;
-    const res = await db.ref('theoryRegistrations/' + key).transaction(r => {
-        if (r === null) return r;
-        if (r.payStatus !== 'Pending') return;
-        r.payStatus = status;
-        return r;
-    });
-    const r = res.snapshot.val();
-    if (!res.committed || !r || status !== 'Approved') return;
-    // approve hone par hi receipt history mein jodein
-    const q = await db.ref('students').orderByChild('studentId').equalTo(r.studentId).once('value');
-    const id = Object.keys(q.val() || {})[0];
-    if (id) await db.ref('students/' + id + '/extraHistory').transaction(h =>
-        (h || []).concat({ reason: 'Exam Fee: ' + r.module, amount: r.amount, date: new Date().toLocaleDateString('en-GB') }));
+for (const s of ['Pending', 'Approved', 'Rejected']) {
+    const b = el('button', s === want ? 'on' : '', s);
+    b.onclick = () => {
+        want = s;
+        [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+        draw();
+    };
+    $('tabs').append(b);
+}
+$('search').oninput = draw;
+db.ref('theoryRegistrations').on('value',
+    s => { rows = s.val() || {}; draw(); },
+    e => $('list').textContent = 'Load नहीं हुआ: ' + e.message);
+
+function draw() {
+    const all = Object.entries(rows), q = $('search').value.trim().toLowerCase();
+    const approved = all.filter(([, r]) => statusOf(r) === 'Approved');
+    $('n-Pending').textContent = all.filter(([, r]) => statusOf(r) === 'Pending').length;
+    $('n-Approved').textContent = approved.length;
+    $('total').textContent = '₹' + approved.reduce((a, [, r]) => a + (Number(r.amount) || 0), 0);
+
+    const shown = all.reverse().filter(([, r]) => statusOf(r) === want &&
+        `${r.name} ${r.studentId} ${r.utr}`.toLowerCase().includes(q));
+    $('list').textContent = shown.length ? '' : 'कोई record नहीं।';
+
+    for (const [key, r] of shown) {
+        const card = el('div', 'card'), top = el('div', 'row');
+        top.append(el('b', '', `${r.name} (${r.studentId})`), el('span', 'amt', '₹' + r.amount));
+        const utr = el('button', 'utr', '📋 ' + (r.utr || 'UTR नहीं'));
+        utr.onclick = () => navigator.clipboard.writeText(r.utr || '')
+            .then(() => toast('UTR copy हो गया'), () => toast('Copy नहीं हुआ'));
+        card.append(top, el('div', 'muted', `${r.course || ''} • ${r.module}`), el('div', 'muted', r.timestamp || ''), utr);
+
+        if (r.utr && all.some(([k, o]) => k !== key && o.utr === r.utr))
+            card.append(el('div', 'warn', '⚠️ यही UTR किसी और record में भी है'));
+
+        if (want === 'Pending') {
+            const actions = el('div', 'actions');
+            for (const [label, status, cls] of [['✅ Approve', 'Approved', 'ok'], ['✖ Reject', 'Rejected', 'no']]) {
+                const b = el('button', cls, label);
+                b.onclick = () => decide(key, status, b);
+                actions.append(b);
+            }
+            card.append(actions);
+        }
+        $('list').append(card);
+    }
+}
+
+async function decide(key, status, btn) {
+    const x = rows[key];
+    if (!confirm(`${x.name}\n₹${x.amount}  UTR: ${x.utr}\n\n${status} करें?`)) return;
+    btn.disabled = true;
+    try {
+        const res = await db.ref('theoryRegistrations/' + key).transaction(r => {
+            if (r === null) return r;
+            if (statusOf(r) !== 'Pending') return;
+            r.payStatus = status;
+            return r;
+        });
+        const r = res.snapshot.val();
+        if (!res.committed || !r) return toast('Record पहले ही बदल चुका है');
+        // approve होने पर ही receipt history में जोड़ें
+        if (status === 'Approved') {
+            const q = await db.ref('students').orderByChild('studentId').equalTo(r.studentId).once('value');
+            const id = Object.keys(q.val() || {})[0];
+            if (id) await db.ref('students/' + id + '/extraHistory').transaction(h =>
+                (h || []).concat({ reason: 'Exam Fee: ' + r.module, amount: r.amount, date: new Date().toLocaleDateString('en-GB') }));
+        }
+        toast(status === 'Approved' ? 'Approved ✅' : 'Rejected');
+    } catch (e) {
+        alert('Error: ' + e.message);
+    } finally {
+        btn.disabled = false;
+    }
 }
 </script>
 </body>
