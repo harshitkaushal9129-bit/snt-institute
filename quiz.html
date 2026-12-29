@@ -38,7 +38,8 @@ aside{width:270px;text-align:center}
 #over{display:none;position:fixed;inset:0;z-index:60;background:#0f1f45f2;overflow:auto;padding:20px 12px}
 #over .card{max-width:700px;margin:0 auto 12px;text-align:center}
 .item{text-align:left;border-bottom:1px solid #eee;padding:10px 0;font-size:14px}
-@media(max-width:760px){#exam{display:block}aside{display:none;width:auto;margin-bottom:12px}aside.open{display:block}#menu{display:block}}
+aside{flex:none;position:sticky;top:70px}
+@media(max-width:760px){aside{display:none;position:fixed;top:56px;right:0;bottom:0;z-index:20;width:min(270px,82vw);overflow:auto;border-radius:16px 0 0 16px;box-shadow:-8px 0 30px #0005}aside.open{display:block}#menu{display:block}}
 </style>
 </head>
 <body oncontextmenu="return false;">
@@ -71,13 +72,6 @@ aside{width:270px;text-align:center}
 </header>
 
 <main id="exam">
-  <aside class="card" id="side">
-    <img id="side-img" width="70" height="80" style="object-fit:cover;border-radius:10px">
-    <p><b id="side-name"></b></p>
-    <div id="pal"></div>
-    <small>🟩 Answered 🟥 छोड़ा 🟪 Review</small>
-    <button class="red wide" onclick="showSummary()">SUBMIT EXAM</button>
-  </aside>
   <section class="card qa">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
       <b id="q-num"></b><button onclick="toggleLang()" id="lang">EN + हिं</button>
@@ -92,6 +86,13 @@ aside{width:270px;text-align:center}
       <button class="pri" onclick="loadQuestion(cur+1)">Save & Next ▶</button>
     </div>
   </section>
+  <aside class="card" id="side">
+    <img id="side-img" width="70" height="80" style="object-fit:cover;border-radius:10px">
+    <p><b id="side-name"></b></p>
+    <div id="pal"></div>
+    <small>🟩 Answered 🟥 छोड़ा 🟪 Review</small>
+    <button class="red wide" onclick="showSummary()">SUBMIT EXAM</button>
+  </aside>
 </main>
 
 <div id="over"></div>
@@ -197,7 +198,6 @@ async function startVerification() {
 function launchExam() {
     $('limit-screen').style.display = 'none';
     $('head').style.display = $('exam').style.display = 'flex';
-    if (matchMedia('(max-width:760px)').matches) $('exam').style.display = 'block';
     $('side-img').src = currentStudent.profilePicture || '';
     $('side-name').textContent = currentStudent.name;
     $('pal').textContent = '';

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNT Admin | Results</title>
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;margin:0;padding:14px;background:#eef2f9;color:#14213d}
+main{max-width:900px;margin:auto}
+h2{background:linear-gradient(135deg,#1b365d,#f39200);color:#fff;padding:18px;border-radius:16px;margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.stat,.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 4px 16px #1b365d14}
+.stat b{display:block;font-size:24px;color:#f39200}
+input,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;width:100%}
+button{cursor:pointer;font-weight:600}
+.card{margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card small{display:block;color:#64748b}
+.score{font-size:18px;font-weight:700;padding:6px 14px;border-radius:30px;background:#dcfce7;color:#166534}
+.fail{background:#fee2e2;color:#991b1b}
+.card button{width:auto;color:#dc2626;padding:8px 12px}
+</style>
+</head>
+<body>
+<main>
+<h2>📊 SNT Exam Results</h2>
+<div class="grid">
+  <div class="stat">कुल exam<b id="s-total">0</b></div>
+  <div class="stat">Pass<b id="s-pass">0</b></div>
+  <div class="stat">Fail<b id="s-fail">0</b></div>
+  <div class="stat">Average<b id="s-avg">0%</b></div>
+</div>
+<div class="grid">
+  <input id="q" placeholder="🔍 नाम या ID">
+  <select id="course"><option value="">सभी course</option></select>
+  <input type="date" id="day">
+  <select id="result"><option value="">Pass + Fail</option><option value="pass">सिर्फ Pass</option><option value="fail">सिर्फ Fail</option></select>
+  <select id="sort"><option value="new">नए पहले</option><option value="top">Top score पहले</option></select>
+  <button id="csv">⬇️ Excel (CSV)</button>
+</div>
+<div id="list">Loading...</div>
+</main>
+<script>
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const $ = id => document.getElementById(id);
+const PASS = 40;
+let rows = [], shown = [];
+const pct = r => r.totalQuestions ? Math.round(r.score * 100 / r.totalQuestions) : 0;
+
+db.ref('exam_results').on('value', snap => {
+    rows = Object.entries(snap.val() || {}).map(([key, r]) => ({ ...r, key })).reverse();
+    const chosen = $('course').value;
+    $('course').length = 1;
+    [...new Set(rows.map(r => r.courseName).filter(Boolean))].sort()
+        .forEach(c => $('course').add(new Option(c, c)));
+    $('course').value = chosen;
+    draw();
+}, e => $('list').textContent = 'Load नहीं हुआ: ' + e.message);
+
+['q', 'course', 'day', 'result', 'sort'].forEach(id => $(id).oninput = draw);
+
+function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+
+function draw() {
+    const q = $('q').value.trim().toLowerCase(), day = $('day').value;
+    // पुराने records में day नहीं है, इसलिए date text भी मिलाएँ
+    const dayText = day ? new Date(day + 'T00:00').toLocaleDateString('en-IN') : '';
+    shown = rows.filter(r =>
+        `${r.studentName} ${r.studentId}`.toLowerCase().includes(q) &&
+        (!$('course').value || r.courseName === $('course').value) &&
+        (!day || r.day === day || String(r.date).startsWith(dayText + ',')) &&
+        (!$('result').value || (pct(r) >= PASS) === ($('result').value === 'pass')));
+    if ($('sort').value === 'top') shown.sort((a, b) => pct(b) - pct(a));
+
+    const passed = shown.filter(r => pct(r) >= PASS).length;
+    $('s-total').textContent = shown.length;
+    $('s-pass').textContent = passed;
+    $('s-fail').textContent = shown.length - passed;
+    $('s-avg').textContent = (shown.length ? Math.round(shown.reduce((a, r) => a + pct(r), 0) / shown.length) : 0) + '%';
+
+    $('list').textContent = shown.length ? '' : 'कोई result नहीं।';
+    shown.forEach((r, i) => {
+        const card = el('div', 'card'), info = el('div');
+        const medal = $('sort').value === 'top' ? (['🥇 ', '🥈 ', '🥉 '][i] || '') : '';
+        info.append(el('b', '', `${medal}${r.studentName} (${r.studentId})`), el('small', '', r.courseName || ''), el('small', '', r.date || ''));
+        const del = el('button', '', '🗑️');
+        del.onclick = () => {
+            if (confirm(`${r.studentName} का यह result हमेशा के लिए delete करें?`))
+                db.ref('exam_results/' + r.key).remove().catch(e => alert('Error: ' + e.message));
+        };
+        card.append(info, el('span', 'score' + (pct(r) >= PASS ? '' : ' fail'), `${r.score}/${r.totalQuestions} • ${pct(r)}%`), del);
+        $('list').append(card);
+    });
+}
+
+$('csv').onclick = () => {
+    const cell = v => {
+        let x = String(v ?? '');
+        if (/^[=+\-@]/.test(x)) x = "'" + x;
+        return '"' + x.replace(/"/g, '""') + '"';
+    };
+    const lines = [['Student ID', 'Name', 'Course', 'Score', 'Total', 'Percent', 'Result', 'Date'],
+        ...shown.map(r => [r.studentId, r.studentName, r.courseName, r.score, r.totalQuestions, pct(r), pct(r) >= PASS ? 'PASS' : 'FAIL', r.date])];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+    a.download = 'snt_results.csv';
+    a.click();
+};
+</script>
+</body>
+</html>
