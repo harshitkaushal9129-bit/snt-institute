@@ -116,6 +116,15 @@
         .pin-btn.ok:hover { background: #15803d; }
         .pin-close { background: transparent; color: #64748b; border: none; cursor: pointer; font-size: 13px; margin-top: 5px; }
         .pin-close:hover { color: #1e293b; }
+        body{background:linear-gradient(135deg,#1e1b4b,#7c2d12,#ea580c);background-size:300% 300%}
+        .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px}
+        .stat{background:linear-gradient(135deg,#9a3412,#ea580c);color:#fff;padding:14px;border-radius:14px;font-size:12px}
+        .stat b{display:block;font-size:24px}
+        .tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+        .tools input{flex:1;min-width:200px}
+        .pay{font-size:11px;font-weight:700;display:block;margin-top:5px}
+        .tabs{flex-wrap:wrap}
+        @media(max-width:600px){body{padding:8px}.container{padding:14px}h2{flex-wrap:wrap;gap:8px}}
     </style>
 </head>
 <body>
@@ -125,6 +134,18 @@
         <span>🔥 SNT Admin: Universal Bulk Scheduler</span>
         <button class="btn btn-refresh" onclick="fetchStudents()">🔄 Refresh List</button>
     </h2>
+
+    <div class="stats">
+        <div class="stat">Pending<b id="st-pending">0</b></div>
+        <div class="stat">Published<b id="st-done">0</b></div>
+        <div class="stat">आज के exam<b id="st-today">0</b></div>
+        <div class="stat">Payment verify बाकी<b id="st-unpaid">0</b></div>
+        <div class="stat">Approved fee<b id="st-fee">₹0</b></div>
+    </div>
+    <div class="tools">
+        <input id="search" placeholder="🔍 नाम, ID, paper या course खोजें" oninput="applySearch()">
+        <button class="btn btn-refresh" onclick="exportCSV()">⬇️ Excel (CSV)</button>
+    </div>
 
     <!-- Navigation Tabs -->
     <div class="tabs">
@@ -176,7 +197,7 @@
             <table>
                 <thead>
                     <tr>
-                        <th>Student ID</th>
+                        <th><input type="checkbox" style="width:auto" onclick="toggleAll(this.checked)"> Student ID</th>
                         <th>Name</th>
                         <th>Module/Paper</th>
                         <th>Exam Date</th>
@@ -265,6 +286,20 @@
         }
     }
 
+    // studentId -> courses की संख्या
+    let courseCount = {};
+
+    function matchesFilter(s, mod) {
+        const m = s.module || '';
+        const c = s.course || '';
+        if (!mod) return true;
+        if (mod === 'Combo') return /combo/i.test(c) || courseCount[s.studentId] > 1;
+        if (mod === 'Sem 1') return /sem(ester)?\s*1/i.test(m);
+        if (mod === 'Sem 2') return /sem(ester)?\s*2/i.test(m);
+        if (mod === 'Basics') return /basics/i.test(m + ' ' + c);
+        return m.includes(mod);
+    }
+
     // Fetch students and separate based on status
     function fetchStudents() {
         const mod = document.getElementById('module-filter').value;
@@ -274,8 +309,14 @@
         pendingTbody.innerHTML = "<tr><td colspan='8'>Fetching data from cloud...</td></tr>";
         completedTbody.innerHTML = "<tr><td colspan='7'>Fetching data from cloud...</td></tr>";
 
-        db.ref('theoryRegistrations').once('value', (snapshot) => {
+        Promise.all([db.ref('students').once('value'), db.ref('theoryRegistrations').once('value')]).then(([students, snapshot]) => {
+            courseCount = {};
+            Object.values(students.val() || {}).forEach(st => {
+                if (st.studentId && Array.isArray(st.courses)) courseCount[st.studentId] = st.courses.length;
+            });
             const data = snapshot.val();
+            allRows = Object.values(data || {});
+            updateStats();
             pendingTbody.innerHTML = "";
             completedTbody.innerHTML = "";
             
@@ -291,7 +332,8 @@
             let completedCount = 0;
 
             for (let key in data) {
-                let s = data[key];
+                let s = {};
+                Object.entries(data[key]).forEach(([k, v]) => s[k] = esc(v));
                 let isCompleted = s.status === "Completed" || s.status === "Scheduled";
 
                 if (isCompleted) {
@@ -304,16 +346,16 @@
                         <td>${s.examDate || 'Not Set'}</td>
                         <td>${s.examTiming || 'N/A'}</td>
                         <td><span class="status-badge-completed">Exam Published</span></td>
-                        <td><button class="btn btn-delete" onclick="promptDelete('${key}')">🗑️ Delete</button></td>
+                        <td><button class="btn btn-refresh" onclick="unpublish('${key}')">↩️ वापस</button> <button class="btn btn-delete" onclick="promptDelete('${key}')">🗑️ Delete</button></td>
                     </tr>`;
                 } else {
-                    if (!mod || (s.module && s.module.includes(mod))) {
+                    if (matchesFilter(s, mod)) {
                         pendingCount++;
                         pendingTbody.innerHTML += `
-                        <tr class="s-row" data-key="${key}">
-                            <td class="r-id"><b>${s.studentId || ''}</b></td>
+                        <tr class="s-row" data-key="${key}" data-pay="${s.payStatus || ''}">
+                            <td class="r-id"><input type="checkbox" class="r-sel" style="width:auto"> <b>${s.studentId || ''}</b></td>
                             <td>${s.name || ''}</td>
-                            <td><span class="mod-badge">${s.module || ''}</span></td>
+                            <td><span class="mod-badge">${s.module || ''}</span><small>${s.course ? '<br>' + s.course : ''}</small><span class="pay">${payLabel(s)}</span></td>
                             <td><input type="date" class="r-date" value="${s.examDate || ''}"></td>
                             <td><input type="time" class="r-report" value="${s.reportingTime || '09:00'}"></td>
                             <td><input type="time" class="r-gate" value="${s.gateClosing || '10:00'}"></td>
@@ -333,12 +375,66 @@
 
             document.getElementById('count-pending').innerText = pendingCount;
             document.getElementById('count-completed').innerText = completedCount;
+            applySearch();
+        }).catch(e => alert("Error: " + e.message));
+    }
+
+    let allRows = [];
+    const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const isDone = s => s.status === 'Completed' || s.status === 'Scheduled';
+    const payLabel = s => s.payStatus === 'Approved' ? '✅ Paid' : s.payStatus === 'Rejected' ? '❌ Rejected' : '⏳ Payment unverified';
+
+    function updateStats() {
+        const n = new Date();
+        const today = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const set = (id, v) => document.getElementById(id).innerText = v;
+        set('st-pending', allRows.filter(s => !isDone(s)).length);
+        set('st-done', allRows.filter(isDone).length);
+        set('st-today', allRows.filter(s => s.examDate === today).length);
+        set('st-unpaid', allRows.filter(s => s.payStatus !== 'Approved' && s.payStatus !== 'Rejected').length);
+        set('st-fee', '₹' + allRows.filter(s => s.payStatus === 'Approved').reduce((a, s) => a + (Number(s.amount) || 0), 0));
+    }
+
+    function applySearch() {
+        const q = document.getElementById('search').value.toLowerCase();
+        document.querySelectorAll('#pending-list tr, #completed-list tr').forEach(r => {
+            r.style.display = r.innerText.toLowerCase().includes(q) || r.textContent.toLowerCase().includes(q) ? '' : 'none';
         });
+    }
+
+    // tick की हुई rows, वरना सभी दिख रही rows
+    function targetRows() {
+        const shown = [...document.querySelectorAll('.s-row')].filter(r => r.style.display !== 'none');
+        const ticked = shown.filter(r => r.querySelector('.r-sel').checked);
+        return ticked.length ? ticked : shown;
+    }
+
+    function toggleAll(on) {
+        document.querySelectorAll('.s-row').forEach(r => r.querySelector('.r-sel').checked = on && r.style.display !== 'none');
+    }
+
+    function unpublish(key) {
+        if (!confirm('इस exam को वापस Pending में भेजें?')) return;
+        db.ref(`theoryRegistrations/${key}/status`).remove().then(fetchStudents).catch(e => alert('Error: ' + e.message));
+    }
+
+    function exportCSV() {
+        const cols = ['studentId','name','course','module','center','examDate','reportingTime','gateClosing','examTiming','payStatus','amount','utr','status'];
+        const cell = v => {
+            let x = String(v ?? '').replace(/\s+/g, ' ');
+            if (/^[=+\-@]/.test(x) || /^\d{11,}$/.test(x)) x = "'" + x;
+            return '"' + x.replace(/"/g, '""') + '"';
+        };
+        const csv = [cols.join(','), ...allRows.map(s => cols.map(c => cell(s[c])).join(','))].join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
+        a.download = 'snt_exams.csv';
+        a.click();
     }
 
     // Apply top settings to all rows in table
     function applyBulkSettings() {
-        const rows = document.querySelectorAll('.s-row');
+        const rows = targetRows();
         const date = document.getElementById('g-date').value;
         const report = document.getElementById('g-report').value;
         const gate = document.getElementById('g-gate').value;
@@ -357,8 +453,11 @@
 
     // Save schedules and change status
     function saveAndArchive() {
-        const rows = document.querySelectorAll('.s-row');
+        const rows = targetRows();
         if (rows.length === 0) return alert("No pending data to save!");
+        if (rows.some(r => !r.querySelector('.r-date').value)) return alert("हर student की Exam Date भरें।");
+        const unpaid = rows.filter(r => r.dataset.pay !== 'Approved').length;
+        if (!confirm(`${rows.length} exam publish करें?` + (unpaid ? `\n⚠️ इनमें ${unpaid} की payment Approved नहीं है।` : ''))) return;
 
         let updates = {};
         rows.forEach(row => {
