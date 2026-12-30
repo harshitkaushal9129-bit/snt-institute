@@ -220,9 +220,11 @@
             }, 2500);
 
             const daySel = document.getElementById('dob-day');
+            daySel.add(new Option('Din', ''));
             for(let i=1; i<=31; i++) { let opt = document.createElement('option'); opt.value = i; opt.innerHTML = i; daySel.appendChild(opt); }
 
             const yearSel = document.getElementById('dob-year');
+            yearSel.add(new Option('Saal', ''));
             const currY = new Date().getFullYear();
             for(let i=currY; i>=1950; i--) { let opt = document.createElement('option'); opt.value = i; opt.innerHTML = i; yearSel.appendChild(opt); }
             
@@ -239,6 +241,7 @@
 
         btnStartCamera.addEventListener('click', async () => {
             try {
+                liveCameraStream?.getTracks().forEach(t => t.stop());
                 liveCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
                 cameraVideo.srcObject = liveCameraStream;
                 cameraWrapper.style.display = 'block';
@@ -383,6 +386,8 @@
 <style>
 #tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 #tools button,.sbtn{border:1px solid #cbd5e1;background:#fff;color:#1e293b;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none}
+#voice{flex:1 1 100%;background:#2563eb;color:#fff;position:sticky;top:8px}
+.listening{outline:3px solid #2563eb}
 #info{font-size:14px;margin-bottom:12px;color:#475569}
 #done{display:none;position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:10001;overflow:auto;padding:16px}
 #done .box{max-width:460px;margin:auto;background:#fff;color:#1e293b;border-radius:16px;padding:20px;user-select:text}
@@ -404,7 +409,7 @@ const bar=document.createElement('div');bar.id='tools';const info=document.creat
 f.prepend(bar,info);
 const fire=()=>f.dispatchEvent(new Event('input',{bubbles:true}));
 /* draft */
-const save=()=>{const d=[...f.elements].filter(e=>e.type!=='file'&&e.id!=='utr-number'&&(e.name||e.id)).map(e=>[e.name||e.id,e.value,e.checked]);try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+const save=()=>{const d=[...f.elements].filter(e=>e.type!=='file'&&e.id!=='utr-number'&&e.id!=='current-date'&&(e.name||e.id)).map(e=>[e.name||e.id,e.value,e.checked]);try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
 const load=()=>{try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(([k,v,c])=>[...f.elements].filter(e=>(e.name||e.id)===k).forEach(e=>{if(e.type==='checkbox'||e.type==='radio'){if(e.value===v)e.checked=c}else if(e.type!=='file')e.value=v}))}catch(e){}refresh()};
 const clearDraft=()=>{try{localStorage.removeItem(KEY)}catch(e){}};
 function refresh(){
@@ -417,17 +422,39 @@ f.addEventListener('input',()=>{refresh();save()});f.addEventListener('change',(
 addEventListener('online',refresh);addEventListener('offline',refresh);
 let size=100;const zoom=n=>{size=Math.min(130,Math.max(85,size+n));f.style.zoom=size+'%'};
 btn(bar,'Dark mode',()=>document.body.classList.toggle('dark'));
-btn(bar,'A+',()=>zoom(5));btn(bar,'A−',()=>zoom(-5));
-btn(bar,'Draft wapas laayein',load);
-btn(bar,'Form saaf karein',()=>{clearDraft();location.reload()});
-btn(bar,'Print',()=>print());
-btn(bar,'Share',async()=>{try{if(navigator.share)await navigator.share({title:document.title,url:location.href});else{await navigator.clipboard.writeText(location.href);alert('Link copy ho gaya')}}catch(e){}});
-btn(bar,'WhatsApp help',()=>open('https://wa.me/919129191898'));
-btn(bar,'Call karein',()=>location.href='tel:+919129191898');
-btn(bar,'Photo hatayein',()=>{$('profile-picture').value='';$('display-profile').src='SNT.jpg';window.sntNoCam=true;fire()});
-btn(bar,'Upar jaayein',()=>scrollTo({top:0,behavior:'smooth'}));
+btn(bar,'Form saaf karein',()=>{if(confirm('Bhara hua form mita dein?')){clearDraft();location.reload()}});
+btn($('profile-picture').parentNode,'Photo hatayein',()=>{$('profile-picture').value='';$('display-profile').src='SNT.jpg';window.sntNoCam=true;fire()});
+/* ek baar dabayein, saare khaali box bari-bari bolkar bharein */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SR)['name','fatherName','address'].forEach((n,i)=>btn(q(n).parentNode,'Bolkar bharein',()=>{const r=new SR();r.lang='en-IN';r.onresult=e=>{q(n).value=e.results[0][0].transcript;fire()};r.start()}));
+if(SR){
+ const list=[['name','Apna naam'],['fatherName','Pita ji ka naam'],['phone','10 ankon ka mobile number'],['address','Poora pata'],['lastQualification','Last qualification']];
+ let rec=null,on=false;
+ const stop=msg=>{on=false;rec?.abort();f.querySelectorAll('.listening').forEach(e=>e.classList.remove('listening'));vb.textContent='🎤 Bolkar form bharein';if(msg)info.textContent=msg};
+ const ask=(todo,i,tries)=>{
+  if(!on)return;
+  if(i>=todo.length)return stop('Voice se bharna poora hua. Ek baar jaanch lein.');
+  const [n,label]=todo[i],el=q(n);let ok=false,fatal=false;
+  el.classList.add('listening');el.scrollIntoView({block:'center',behavior:'smooth'});
+  info.textContent=`Boliye: ${label}${tries?' (dobara)':''}`;
+  vb.textContent=`⏹ Rokein | ${label} boliye`;
+  rec=new SR();rec.lang='en-IN';
+  rec.onresult=e=>{let t=e.results[0][0].transcript.trim();
+   if(n==='phone'){t=t.replace(/\D/g,'');if(!/^[6-9]\d{9}$/.test(t))return}
+   if(n==='name')t=t.toUpperCase();
+   el.value=t;ok=true;fire()};
+  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error))fatal=e.error};
+  rec.onend=()=>{el.classList.remove('listening');if(!on)return;
+   if(fatal)return stop(fatal==='network'?'Voice ke liye internet chahiye.':'Mic ki permission dein, phir dobara dabayein.');
+   setTimeout(()=>ok||tries>=1?ask(todo,i+1,0):ask(todo,i,tries+1),400)};
+  try{rec.start()}catch(e){stop('Mic shuru nahi hua, dobara dabayein.')}
+ };
+ const vb=btn(bar,'🎤 Bolkar form bharein',()=>{
+  if(on)return stop('Voice band kar diya.');
+  const todo=list.filter(([n])=>!q(n).value.trim());
+  if(!todo.length)return info.textContent='Voice wale saare box pehle se bhare hain.';
+  on=true;ask(todo,0,0)});
+ vb.id='voice';
+}
 q('name').addEventListener('blur',e=>e.target.value=e.target.value.toUpperCase());
 /* signature pad */
 const sg=document.createElement('div');sg.className='form-group';sg.innerHTML='<label>Ungli se sign karein</label><canvas id="sig" width="600" height="160"></canvas>';
@@ -441,6 +468,7 @@ btn(ph,'UPI app se pay karein',()=>location.href='upi://pay?pa=9580807075@ybl&pn
 btn(ph,'UPI ID copy karein',()=>navigator.clipboard.writeText('9580807075@ybl').then(()=>alert('UPI ID copy ho gayi')));
 window.sntValidate=()=>{
  const bad=m=>(alert(m),false);
+ if(!$('dob-day').value||!$('dob-month').value||!$('dob-year').value)return bad('Janm tithi (din, mahina, saal) chunein');
  if(!/^[6-9]\d{9}$/.test($('phone').value.trim()))return bad('Sahi 10 ankon ka mobile number bharein');
  if(!f.querySelector('[name=course]:checked'))return bad('Kam se kam ek course chunein');
  if(q('email').value&&!q('email').checkValidity())return bad('Sahi email bharein');
@@ -476,7 +504,9 @@ window.sntSuccess=async d=>{
  btn(a,'Naya form',()=>location.reload());
  $('done').style.display='block';clearDraft();dl();
 };
-addEventListener('load',refresh);
+addEventListener('load',()=>setTimeout(load,0));
+// Enter dabane se form submit na ho
+f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.id!=='utr-number')e.preventDefault()});
 })();
 </script>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);</script>

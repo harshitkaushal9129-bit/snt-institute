@@ -1,8 +1,8 @@
 // SNT Service Worker: file badalne par VERSION badhayein (v3 -> v4)
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `snt-${VERSION}`;
 const CDN_CACHE = 'snt-cdn-v1';
-const HOME = 'Index.html';
+const HOME = 'index.html';
 const TIMEOUT = 4000; // slow net par 4 sec baad saved page dikhao
 
 const FILES = [
