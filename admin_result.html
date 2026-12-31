@@ -7,6 +7,7 @@
 <script src="firebase-config.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{font-family:'Segoe UI',sans-serif;margin:0;padding:14px;background:#eef2f9;color:#14213d}
@@ -18,6 +19,7 @@ h2{background:linear-gradient(135deg,#1b365d,#f39200);color:#fff;padding:18px;bo
 input,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;width:100%}
 button{cursor:pointer;font-weight:600}
 .card{margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card{cursor:pointer}
 .card small{display:block;color:#64748b}
 .score{font-size:18px;font-weight:700;padding:6px 14px;border-radius:30px;background:#dcfce7;color:#166534}
 .fail{background:#fee2e2;color:#991b1b}
@@ -41,6 +43,7 @@ button{cursor:pointer;font-weight:600}
   <select id="sort"><option value="new">नए पहले</option><option value="top">Top score पहले</option></select>
   <button id="csv">⬇️ Excel (CSV)</button>
 </div>
+<p>👆 Result download करने के लिए student पर click करें</p>
 <div id="list">Loading...</div>
 </main>
 <script>
@@ -93,13 +96,137 @@ function draw() {
         const medal = $('sort').value === 'top' ? (['🥇 ', '🥈 ', '🥉 '][i] || '') : '';
         info.append(el('b', '', `${medal}${r.studentName} (${r.studentId})`), el('small', '', r.courseName || ''), el('small', '', r.date || ''));
         const del = el('button', '', '🗑️');
-        del.onclick = () => {
+        del.onclick = ev => {
+            ev.stopPropagation();
             if (confirm(`${r.studentName} का यह result हमेशा के लिए delete करें?`))
                 db.ref('exam_results/' + r.key).remove().catch(e => alert('Error: ' + e.message));
         };
+        card.title = 'Result download करें';
+        card.onclick = () => download(r).catch(e => alert('Download नहीं हुआ: ' + e.message));
         card.append(info, el('span', 'score' + (pct(r) >= PASS ? '' : ' fail'), `${r.score}/${r.totalQuestions} • ${pct(r)}%`), del);
         $('list').append(card);
     });
+}
+
+// ---- Marksheet download ----
+const loadImg = src => new Promise(res => {
+    if (!src) return res(null);
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => res(i);
+    i.onerror = () => res(null);
+    i.src = src;
+});
+
+async function download(r) {
+    const snap = await db.ref('students').orderByChild('studentId').equalTo(r.studentId).once('value');
+    const s = Object.values(snap.val() || {})[0] || {};
+    const [logo, photo] = await Promise.all([loadImg('Logo.jpg'), loadImg(s.profilePicture)]);
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = 1240; c.height = 1754;
+    const p = pct(r), pass = p >= PASS;
+    const grade = p >= 85 ? 'A+' : p >= 70 ? 'A' : p >= 55 ? 'B' : pass ? 'C' : 'F';
+    const text = (t, X, Y, size = 28, color = '#14213d', bold = false, align = 'left', max) => {
+        x.font = `${bold ? 'bold ' : ''}${size}px 'Segoe UI', sans-serif`;
+        x.fillStyle = color; x.textAlign = align;
+        x.fillText(String(t), X, Y, max);
+    };
+    const box = (X, Y, w, h, color, width = 2) => { x.strokeStyle = color; x.lineWidth = width; x.strokeRect(X, Y, w, h); };
+
+    const NAVY = '#0b1d3f', GOLD = '#c99a2e';
+    const gold = (x1, y1, x2, y2) => {
+        const g = x.createLinearGradient(x1, y1, x2, y2);
+        ['#8a6414', '#f7df8b', '#b8871f', '#fff0b0', '#8a6414'].forEach((col, i) => g.addColorStop(i / 4, col));
+        return g;
+    };
+    const serif = (t, X, Y, size, color, style = 'bold', max = 1000) => {
+        x.font = `${style} ${size}px Georgia, 'Times New Roman', serif`;
+        x.fillStyle = color; x.textAlign = 'center'; x.fillText(String(t), X, Y, max);
+    };
+    const circle = (X, Y, rad, fill) => { x.beginPath(); x.arc(X, Y, rad, 0, Math.PI * 2); x.fillStyle = fill; x.fill(); };
+    const star = (X, Y, out, inn, n, fill) => {
+        x.beginPath();
+        for (let i = 0; i < n * 2; i++) {
+            const t = i * Math.PI / n - Math.PI / 2, d = i % 2 ? inn : out;
+            x.lineTo(X + d * Math.cos(t), Y + d * Math.sin(t));
+        }
+        x.closePath(); x.fillStyle = fill; x.fill();
+    };
+
+    // background, watermark, border
+    x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 1240, 1754);
+    x.save(); x.translate(620, 960); x.strokeStyle = '#c99a2e22';
+    for (let i = 0; i < 72; i++) { x.rotate(Math.PI / 36); x.beginPath(); x.ellipse(170, 0, 250, 60, 0, 0, Math.PI * 2); x.stroke(); }
+    x.restore();
+    box(22, 22, 1196, 1710, NAVY, 20);
+    box(46, 46, 1148, 1662, gold(0, 0, 1240, 1754), 12);
+    box(62, 62, 1116, 1630, GOLD, 2);
+    [[54, 54], [1186, 54], [54, 1700], [1186, 1700]].forEach(([X, Y]) => { circle(X, Y, 34, NAVY); star(X, Y, 28, 12, 8, gold(X - 28, Y, X + 28, Y)); });
+
+    // letterhead
+    x.fillStyle = '#fff'; x.fillRect(80, 85, 1080, 170);
+    if (logo) x.drawImage(logo, 90, 100, 1060, 1060 * logo.height / logo.width);
+
+    // title band
+    x.fillStyle = NAVY; x.fillRect(64, 270, 1112, 175);
+    x.fillStyle = gold(64, 0, 1176, 0); x.fillRect(64, 270, 1112, 8); x.fillRect(64, 437, 1112, 8);
+    serif('SNT COMPUTER INSTITUTE', 620, 350, 58, gold(250, 0, 990, 0));
+    serif('★  STATEMENT OF RESULT • परीक्षा परिणाम  ★', 620, 408, 28, '#fff');
+
+    // name
+    serif('This is to certify that', 620, 500, 30, '#64748b', 'italic');
+    serif(r.studentName || '---', 620, 575, 62, NAVY, 'italic bold', 900);
+    x.fillStyle = gold(270, 0, 970, 0); x.fillRect(270, 597, 700, 5);
+
+    // details and photo
+    [['Student ID', r.studentId], ['Father\'s Name', s.fatherName || s.fname], ['Date of Birth', s.dob],
+     ['Course', r.courseName], ['Exam Date', r.date]].forEach(([k, v], i) => {
+        const y = 670 + i * 58;
+        star(105, y - 9, 11, 5, 5, GOLD);
+        text(k, 132, y, 26, '#64748b');
+        text(v || '---', 360, y, 29, NAVY, true, 'left', 500);
+    });
+    x.fillStyle = gold(915, 640, 1145, 920); x.fillRect(915, 635, 230, 280);
+    x.fillStyle = '#fff'; x.fillRect(925, 645, 210, 260);
+    if (photo) x.drawImage(photo, 925, 645, 210, 260);
+    else text('PHOTO', 1030, 785, 26, '#94a3b8', false, 'center');
+
+    // marks table
+    [['Maximum Marks', r.totalQuestions], ['Marks Obtained', r.score], ['Percentage', p + '%'], ['Grade', grade]].forEach(([k, v], i) => {
+        const X = 90 + i * 268;
+        x.fillStyle = NAVY; x.fillRect(X, 965, 256, 70);
+        x.fillStyle = '#fff'; x.fillRect(X, 1035, 256, 120);
+        box(X, 965, 256, 190, GOLD, 4);
+        text(k, X + 128, 1010, 25, '#f7df8b', true, 'center', 240);
+        serif(v ?? '---', X + 128, 1118, 62, NAVY, 'bold', 240);
+    });
+
+    // medal
+    x.fillStyle = NAVY;
+    [-1, 1].forEach(d => { x.beginPath(); x.moveTo(620, 1260); x.lineTo(620 + d * 120, 1430); x.lineTo(620 + d * 65, 1420); x.lineTo(620 + d * 30, 1455); x.fill(); });
+    star(620, 1285, 115, 98, 32, gold(505, 1170, 735, 1400));
+    circle(620, 1285, 82, pass ? '#14532d' : '#7f1d1d');
+    serif(pass ? 'PASS' : 'FAIL', 620, 1300, 48, '#fff');
+    star(620, 1232, 16, 7, 5, '#f7df8b');
+
+    const msg = !pass ? 'Keep practising, success is near' : p >= 85 ? 'Outstanding Performance' : p >= 70 ? 'Excellent Performance' : p >= 55 ? 'Very Good Performance' : 'Successfully Qualified';
+    serif(msg, 620, 1505, 38, pass ? '#8a6414' : '#7f1d1d', 'italic bold');
+
+    // signatures
+    [['Exam Controller', 250], ['Institute Seal', 620], ['Director', 990]].forEach(([t, X]) => {
+        x.fillStyle = NAVY; x.fillRect(X - 130, 1595, 260, 2);
+        text(t, X, 1630, 26, NAVY, true, 'center');
+    });
+    text('A+ 85%+  |  A 70%+  |  B 55%+  |  C 40%+  |  Pass: ' + PASS + '%', 620, 1665, 20, '#64748b', false, 'center');
+    text(`Result No: ${r.key}`, 100, 1685, 18, '#64748b', false, 'left', 250);
+    text('Issued: ' + new Date().toLocaleDateString('en-IN'), 1140, 1685, 18, '#64748b', false, 'right');
+
+    let img;
+    try { img = c.toDataURL('image/jpeg', 0.95); }
+    catch (e) { throw new Error('Photo या logo load करने की अनुमति नहीं है'); }
+    const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+    pdf.addImage(img, 'JPEG', 0, 0, 210, 297);
+    pdf.save(`SNT_Result_${r.studentId}_${r.day || ''}.pdf`);
 }
 
 $('csv').onclick = () => {
