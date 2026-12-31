@@ -168,9 +168,12 @@ function pickQuestions() {
     let subs = [...new Set(currentStudent.courses || [])].filter(c => allQuestions[c]?.length);
     if (!subs.length) subs = ['Default'];
     const pools = subs.map(c => shuffle((allQuestions[c] || []).map(q => ({ ...q, sub: c }))));
-    const out = [];
+    const out = [], used = new Set();
     while (out.length < questionLimit && pools.some(p => p.length))
-        for (const p of pools) if (p.length && out.length < questionLimit) out.push(p.pop());
+        for (const p of pools) {
+            while (p.length && used.has(p[p.length - 1].qe)) p.pop();
+            if (p.length && out.length < questionLimit) { used.add(p[p.length - 1].qe); out.push(p.pop()); }
+        }
     return shuffle(out);
 }
 
