@@ -733,5 +733,135 @@ const mo=new MutationObserver(()=>{mo.disconnect();decorate();mo.observe(grid,{c
 mo.observe(grid,{childList:true});apply();
 })();
 </script>
+<script>
+(()=>{
+const REF='https://harshitkaushal9129-bit.github.io/Dashboard-of-snt/developer.png'; // admin ki photo
+const API='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14';
+const OK='sntFaceOK', $=id=>document.getElementById(id);
+const gate=$('main-gate-lock'), box=gate.querySelector('.lock-box'), pinParts=[$('gate-pin-input'),box.querySelector('.calc-grid')];
+box.querySelector('p').textContent='सिर्फ़ पहली बार चेहरा verify करें';
+box.style.cssText+=';width:min(94vw,440px);max-width:none;max-height:92vh;overflow:auto;box-sizing:border-box';
+box.insertAdjacentHTML('beforeend',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;font-size:13px">
+<div><b>असली फोटो</b><img src="${REF}" alt="Admin photo" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid var(--primary)"></div>
+<div><b>आपकी फोटो</b><div style="aspect-ratio:3/4;border-radius:12px;border:2px dashed #999;overflow:hidden">
+<video id="face-video" muted playsinline style="display:none;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
+<img id="face-pic" alt="चुनी हुई फोटो" style="display:none;width:100%;height:100%;object-fit:cover"></div></div></div>
+<p id="face-msg" style="font-size:14px"></p><button class="btn btn-blue" id="face-btn" style="width:100%">📷 कैमरा से verify</button>
+<input type="file" id="face-file" accept="image/*" hidden><button class="btn btn-orange" id="file-btn" style="width:100%;margin-top:8px">🖼️ फोटो चुनकर verify</button>
+<button id="pin-link" style="margin-top:12px;border:none;background:none;color:gray">PIN से खोलें</button>`);
+pinParts.forEach(e=>e.style.display='none');
+$('pin-link').onclick=()=>pinParts.forEach(e=>e.style.display='');
+let stream=null,ref=null;
+const stopCam=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null;$('face-video').style.display='none'};
+const open_=()=>{stopCam();gate.style.display='none';fetchStudents()};
+const msg=t=>$('face-msg').textContent=t;
+const load=src=>new Promise((ok,no)=>{if(window.faceapi)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Library load नहीं हुई'))};document.head.appendChild(s)});
+const find=el=>faceapi.detectSingleFace(el,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+const dist=f=>faceapi.euclideanDistance(ref.descriptor,f.descriptor);
+async function prepare(){
+  msg('तैयारी हो रही है...');
+  await load(API+'/dist/face-api.js');
+  await Promise.all(['tinyFaceDetector','faceLandmark68Net','faceRecognitionNet'].map(n=>faceapi.nets[n].loadFromUri(API+'/model')));
+  ref=ref||await find(await faceapi.fetchImage(REF));
+  if(!ref)throw new Error('असली फोटो में चेहरा नहीं मिला');
+}
+// बोलकर "kaushalji" (mic के लिए button दबाना ज़रूरी)
+function sayName(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){msg('इस browser में voice नहीं चलती, कैमरा से verify करें');return false}
+  return new Promise(done=>{
+    const b=document.createElement('button');b.className='btn btn-green';b.style.width='100%';b.textContent='🎤 दबाकर "कौशल जी" बोलें';
+    $('face-msg').after(b);msg('यह असली फोटो है। अब आवाज़ से verify करें।');
+    let tries=0;
+    b.onclick=()=>{
+      const r=new SR();r.lang='en-IN';r.maxAlternatives=5;let heard=false;
+      r.onresult=e=>{heard=[...e.results[0]].some(a=>/(kaushal|koushal|koshal|कौशल)(ji|jee|g|जी)/.test(a.transcript.toLowerCase().replace(/\s/g,'')))};
+      r.onend=()=>{b.disabled=false;
+        if(heard){b.remove();done(true)}
+        else if(++tries>=3){b.remove();msg('आवाज़ verify नहीं हुई');done(false)}
+        else msg('सही सुनाई नहीं दिया, फिर बोलें ('+(3-tries)+' मौके बाकी)');
+      };
+      b.disabled=true;msg('सुन रहा हूँ...');
+      try{r.start()}catch(e){b.disabled=false;msg('Mic शुरू नहीं हुआ')}
+    };
+  });
+}
+const success=()=>{try{localStorage.setItem(OK,'1')}catch(e){}msg('✅ Match हो गया');setTimeout(open_,700)};
+async function run(job){
+  const bs=[$('face-btn'),$('file-btn')];bs.forEach(b=>b.disabled=true);
+  stopCam();$('face-pic').style.display='none';
+  let ok=false;
+  try{await prepare();ok=await job()}catch(e){stopCam();msg('दिक्कत: '+e.message)}
+  if(ok)success();else bs.forEach(b=>b.disabled=false);
+}
+$('face-btn').onclick=()=>run(async()=>{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+  const v=$('face-video');v.srcObject=stream;v.style.display='block';await v.play();
+  let hits=0;const end=Date.now()+25000;
+  while(Date.now()<end&&hits<3&&gate.style.display!=='none'){
+    const f=await find(v);
+    hits=f&&dist(f)<0.5?hits+1:0;
+    msg(!f?'चेहरा कैमरे के सामने रखें':hits?'मिलान हो रहा है...':'चेहरा match नहीं हुआ');
+    await new Promise(r=>setTimeout(r,200));
+  }
+  if(hits>=3){v.pause();return true}
+  stopCam();msg('Verify नहीं हुआ, फिर कोशिश करें');return false;
+});
+$('file-btn').onclick=()=>{$('face-file').value='';$('face-file').click()};
+$('face-file').onchange=e=>{const file=e.target.files[0];if(file)run(async()=>{
+  const img=await faceapi.bufferToImage(file),pic=$('face-pic');pic.src=img.src;pic.style.display='block';
+  msg('मिलान हो रहा है...');
+  const f=await find(img);
+  if(!f){msg('इस फोटो में चेहरा नहीं मिला');return false}
+  const d=dist(f);
+  if(d>=0.5){msg('चेहरा match नहीं हुआ');return false}
+  return d<0.15?sayName():true; // वही असली फोटो हो तो आवाज़ भी
+})};
+const pinCheck=window.verifyGatePin;
+window.verifyGatePin=()=>{pinCheck();if(gate.style.display==='none')stopCam()};
+
+// खुलने के बाद कोई captcha / PIN नहीं
+window.startVerificationFlow=t=>{
+  if(t==='attendance')location.href='attendence.html';
+  else if(!document.querySelector('.st-check:checked'))alert('कृपया पहले विद्यार्थी चुनें!');
+  else deleteRows();
+};
+const lock=document.createElement('button');lock.className='btn';lock.textContent='🔒';lock.title='इस फ़ोन को lock करें';
+lock.style.cssText='padding:8px 12px;background:rgba(255,255,255,0.2)';
+lock.onclick=()=>{try{localStorage.removeItem(OK)}catch(e){}location.reload()};
+document.querySelector('header').appendChild(lock);
+window.addEventListener('load',()=>{let t;try{t=localStorage.getItem(OK)}catch(e){}if(t)open_()});
+
+// Student ID बदलना
+async function changeId(u){
+  const old=u.studentId||'';
+  const id=(prompt('नई Student ID लिखें',old)||'').trim().toUpperCase();
+  if(!id||id===old)return;
+  if(!/^[A-Z0-9_-]{3,20}$/.test(id))return alert('ID में 3-20 अक्षर, अंक, - या _ ही रखें');
+  try{
+    const taken=await db.ref('students').orderByChild('studentId').equalTo(id).once('value');
+    const oldCert=old&&!/[.#$\[\]\/]/.test(old)?(await db.ref('certificates/'+old).once('value')).val():null;
+    if(taken.exists()||(await db.ref('certificates/'+id).once('value')).exists())return alert('यह ID पहले से इस्तेमाल में है');
+    if(!confirm(old+' → '+id+' बदलें?'))return;
+    const up={['students/'+u.id+'/studentId']:id};
+    if(old){
+      for(const path of ['exam_results','theoryRegistrations'])
+        (await db.ref(path).orderByChild('studentId').equalTo(old).once('value')).forEach(c=>{up[path+'/'+c.key+'/studentId']=id});
+      if(oldCert){up['certificates/'+id]=oldCert.studentId?{...oldCert,studentId:id}:oldCert;up['certificates/'+old]=null}
+    }
+    await db.ref().update(up);
+    closeDetailModal();alert('ID बदल गई: '+id);
+  }catch(e){alert('Error: '+e.message)}
+}
+const details=window.openStudentDetails;
+window.openStudentDetails=(key,ev)=>{
+  if(ev.target.type==='checkbox'||ev.target.closest('.card-header'))return;
+  details(key,ev);
+  const u=usersData.find(s=>s.id===key);if(!u)return;
+  const b=document.createElement('button');b.className='btn btn-blue';b.style.cssText='width:100%;margin-bottom:10px';b.textContent='✏️ Student ID बदलें';
+  b.onclick=()=>changeId(u);$('detail-content').prepend(b);
+};
+})();
+</script>
 </body>
 </html>
